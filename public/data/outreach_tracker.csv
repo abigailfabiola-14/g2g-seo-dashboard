@@ -1,0 +1,23 @@
+activity_id,publisher,target_url,activity_type,campaign,outreach_date,placement_url,status,publisher_contact,follow_up_date,cost_usd,payment_status,acquisition_date
+OB-100,gamerant-blog.example,/categories/steam-gift-cards,Paid link building,Q4 gaming guides,2026-11-27,,Ordered,editor@gamerant-blog.example,,180,Unpaid,
+OB-101,esportsinsider.example,/categories/fortnite-accounts,Manual outreach,Holiday gift cards,2026-10-14,https://esportsinsider.example/fortnite-accounts-review,Live,editor@esportsinsider.example,,300,n/a,2026-10-31
+OB-102,mmo-news.example,/categories/valorant-accounts,Manual outreach,Accounts trust push,2026-11-09,https://mmo-news.example/valorant-accounts-review,Live,editor@mmo-news.example,,0,n/a,2026-11-18
+OB-103,gachagamer.example,/categories/diablo-4-items,Paid link building,Q4 gaming guides,2026-11-07,,Ordered,editor@gachagamer.example,,400,Unpaid,
+OB-104,fpsguides.example,/categories/wow-gold,Manual outreach,Holiday gift cards,2026-11-27,,Contacted,editor@fpsguides.example,2026-12-07,300,n/a,
+OB-105,robloxden.example,/categories/league-of-legends-boosting,Manual outreach,Accounts trust push,2026-09-29,,Follow-up due,editor@robloxden.example,2026-10-09,300,n/a,
+OB-106,mobagamer.example,/categories/fortnite-accounts,Paid link building,Q4 gaming guides,2026-11-23,https://mobagamer.example/fortnite-accounts-review,Live,editor@mobagamer.example,,250,Paid,2026-12-01
+OB-107,rpgsite.example,/categories/mobile-legends-diamonds,Manual outreach,Holiday gift cards,2026-12-08,,Declined,editor@rpgsite.example,,300,n/a,
+OB-108,gaminglounge.example,/categories/osrs-gold,Manual outreach,Accounts trust push,2026-10-02,,Pending placement,editor@gaminglounge.example,,150,n/a,
+OB-109,pcgamerhub.example,/categories/osrs-gold,Paid link building,Q4 gaming guides,2026-11-28,https://pcgamerhub.example/osrs-gold-review,Live,editor@pcgamerhub.example,,180,Paid,2026-12-11
+OB-110,lootnews.example,/categories/roblox-robux,Manual outreach,Holiday gift cards,2026-11-16,https://lootnews.example/roblox-robux-review,Live,editor@lootnews.example,,150,n/a,2026-11-27
+OB-111,questlog.example,/categories/honkai-star-rail-top-up,Manual outreach,Accounts trust push,2026-10-14,https://questlog.example/honkai-star-rail-top-up-review,Live,editor@questlog.example,,220,n/a,2026-10-23
+OB-112,pixelpress.example,/categories/league-of-legends-boosting,Paid link building,Q4 gaming guides,2026-11-23,https://pixelpress.example/league-of-legends-boosting-review,Live,editor@pixelpress.example,,650,Paid,2026-12-10
+OB-113,boostzone.example,/categories/roblox-robux,Manual outreach,Holiday gift cards,2026-11-19,https://boostzone.example/roblox-robux-review,Live,editor@boostzone.example,,300,n/a,2026-11-30
+OB-114,coinrush.example,/categories/osrs-gold,Manual outreach,Accounts trust push,2026-11-16,,Follow-up due,editor@coinrush.example,2026-11-26,300,n/a,
+OB-115,gamerant-blog.example,/categories/wow-gold,Paid link building,Q4 gaming guides,2026-10-24,https://gamerant-blog.example/wow-gold-review,Live,editor@gamerant-blog.example,,250,Paid,2026-11-11
+OB-116,esportsinsider.example,/categories/pubg-mobile-uc,Manual outreach,Holiday gift cards,2026-11-11,https://esportsinsider.example/pubg-mobile-uc-review,Live,editor@esportsinsider.example,,220,n/a,2026-11-25
+OB-117,mmo-news.example,/categories/league-of-legends-boosting,Manual outreach,Accounts trust push,2026-12-07,https://mmo-news.example/league-of-legends-boosting-review,Live,editor@mmo-news.example,,0,n/a,2026-12-18
+OB-118,gachagamer.example,/categories/wow-gold,Paid link building,Q4 gaming guides,2026-09-28,,Ordered,editor@gachagamer.example,,650,Unpaid,
+OB-119,fpsguides.example,/categories/pubg-mobile-uc,Manual outreach,Holiday gift cards,2026-11-10,,Declined,editor@fpsguides.example,,0,n/a,
+OB-120,robloxden.example,/categories/steam-gift-cards,Manual outreach,Accounts trust push,2026-10-01,,Pending placement,editor@robloxden.example,,150,n/a,
+OB-121,mobagamer.example,/categories/steam-gift-cards,Paid link building,Q4 gaming guides,2026-11-27,https://mobagamer.example/steam-gift-cards-review,Live,editor@mobagamer.example,,250,Paid,2026-12-03

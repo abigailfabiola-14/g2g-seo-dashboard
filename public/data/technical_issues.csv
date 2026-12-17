@@ -1,0 +1,17 @@
+issue_id,issue,source,issue_type,affected_urls,severity,first_detected,status,owner,resolved_date
+T-01,Redirect chain on locale variants,Screaming Frog,Redirects,142,High,2026-11-17,In Progress,Web team,
+T-02,5xx errors on offer pages,Screaming Frog,HTTP status,38,Critical,2026-11-24,Open,Platform,
+T-03,Canonical points to filtered URL (?sort=),GSC,Canonical,611,High,2026-11-10,Open,SEO,
+T-04,Crawled - currently not indexed spike,GSC,Page indexing,2140,High,2026-11-19,Open,SEO,
+T-05,Product structured data: missing 'offers',GSC,Structured data,1320,Medium,2026-10-28,In Progress,Web team,
+T-06,INP needs improvement (mobile),GSC,Core Web Vitals,4100,Medium,2026-10-14,Open,Frontend,
+T-07,Duplicate title tags,Screaming Frog,Metadata,286,Low,2026-11-03,Open,Content,
+T-08,Missing meta descriptions,Screaming Frog,Metadata,174,Low,2026-11-03,Resolved,Content,2026-12-01
+T-09,Orphan pages (no internal links),Screaming Frog,Internal linking,95,Medium,2026-11-24,Open,SEO,
+T-10,robots.txt blocks /offer/ assets (CSS/JS),GSC,Robots.txt,1,Critical,2026-12-01,Open,Platform,
+T-11,Images over 300 KB,Screaming Frog,Images,820,Low,2026-10-20,In Progress,Frontend,
+T-12,Missing image alt text,Screaming Frog,Images,1530,Low,2026-10-20,Open,Content,
+T-13,Multiple H1 tags,Screaming Frog,H1 & content,64,Low,2026-11-10,Resolved,Frontend,2026-12-08
+T-14,Sitemap contains non-canonical URLs,GSC,Sitemaps,402,Medium,2026-11-17,Open,SEO,
+T-15,Soft 404 on expired offers,GSC,Page indexing,518,Medium,2026-12-08,Open,Platform,
+T-16,Thin content on category pages,Screaming Frog,H1 & content,22,Medium,2026-12-08,Open,Content,

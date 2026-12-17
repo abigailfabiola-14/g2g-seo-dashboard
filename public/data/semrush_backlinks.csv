@@ -1,0 +1,27 @@
+link_id,referring_domain,target_url,link_type,status,acquired,placement_url,anchor_text,authority_score,toxicity
+BL-200,mmo-news.example,/categories/steam-gift-cards,dofollow,Lost,2026-11-18,https://mmo-news.example/steam-gift-cards-guide,cheap steam deals,52,Low
+BL-201,boostzone.example,/categories/honkai-star-rail-top-up,dofollow,Live,2026-08-31,https://boostzone.example/honkai-star-rail-top-up-guide,g2g.com,30,Low
+BL-202,robloxden.example,/categories/genshin-impact-top-up,dofollow,Nofollow changed,2026-08-21,https://robloxden.example/genshin-impact-top-up-guide,this marketplace,29,High
+BL-203,gamerant-blog.example,/categories/pubg-mobile-uc,sponsored,Nofollow changed,2026-08-29,https://gamerant-blog.example/pubg-mobile-uc-guide,this marketplace,21,Low
+BL-204,pixelpress.example,/categories/pubg-mobile-uc,nofollow,Live,2026-10-26,https://pixelpress.example/pubg-mobile-uc-guide,G2G,51,High
+BL-205,gaminglounge.example,/categories/pubg-mobile-uc,dofollow,Live,2026-09-26,https://gaminglounge.example/pubg-mobile-uc-guide,this marketplace,60,Medium
+BL-206,robloxden.example,/categories/league-of-legends-boosting,dofollow,Live,2026-09-09,https://robloxden.example/league-of-legends-boosting-guide,buy league of legends boosting,62,Low
+BL-207,boostzone.example,/categories/wow-gold,dofollow,Live,2026-11-22,https://boostzone.example/wow-gold-guide,g2g.com,28,Low
+BL-208,lootnews.example,/categories/genshin-impact-top-up,nofollow,Lost,2026-09-10,https://lootnews.example/genshin-impact-top-up-guide,g2g.com,31,Low
+BL-209,pixelpress.example,/categories/wow-gold,dofollow,Lost,2026-11-18,https://pixelpress.example/wow-gold-guide,g2g.com,36,Low
+BL-210,esportsinsider.example,/categories/pubg-mobile-uc,dofollow,Nofollow changed,2026-09-18,https://esportsinsider.example/pubg-mobile-uc-guide,buy pubg mobile uc,45,Low
+BL-211,questlog.example,/categories/osrs-gold,dofollow,Nofollow changed,2026-12-02,https://questlog.example/osrs-gold-guide,buy osrs gold,24,Medium
+BL-212,pcgamerhub.example,/categories/pubg-mobile-uc,dofollow,Live,2026-10-27,https://pcgamerhub.example/pubg-mobile-uc-guide,this marketplace,18,Low
+BL-213,lootnews.example,/categories/honkai-star-rail-top-up,sponsored,Live,2026-12-05,https://lootnews.example/honkai-star-rail-top-up-guide,buy honkai star rail top up,44,High
+BL-214,coinrush.example,/categories/pubg-mobile-uc,sponsored,Nofollow changed,2026-09-29,https://coinrush.example/pubg-mobile-uc-guide,this marketplace,12,Low
+BL-215,mmo-news.example,/categories/diablo-4-items,sponsored,Live,2026-11-22,https://mmo-news.example/diablo-4-items-guide,this marketplace,45,Low
+BL-216,esportsinsider.example,/categories/diablo-4-items,nofollow,Nofollow changed,2026-08-17,https://esportsinsider.example/diablo-4-items-guide,this marketplace,31,Low
+BL-217,rpgsite.example,/categories/fortnite-accounts,sponsored,Live,2026-11-22,https://rpgsite.example/fortnite-accounts-guide,g2g.com,69,Low
+BL-218,robloxden.example,/categories/fortnite-accounts,dofollow,Live,2026-11-19,https://robloxden.example/fortnite-accounts-guide,g2g.com,25,Medium
+BL-219,pixelpress.example,/categories/league-of-legends-boosting,dofollow,Lost,2026-09-10,https://pixelpress.example/league-of-legends-boosting-guide,cheap league deals,26,Low
+BL-220,pixelpress.example,/categories/osrs-gold,sponsored,Live,2026-09-13,https://pixelpress.example/osrs-gold-guide,buy osrs gold,48,Low
+BL-221,robloxden.example,/categories/wow-gold,sponsored,Live,2026-09-21,https://robloxden.example/wow-gold-guide,g2g.com,37,High
+BL-222,gaminglounge.example,/categories/roblox-robux,nofollow,Live,2026-08-28,https://gaminglounge.example/roblox-robux-guide,cheap roblox deals,30,Medium
+BL-223,gachagamer.example,/categories/roblox-robux,dofollow,Live,2026-10-24,https://gachagamer.example/roblox-robux-guide,g2g.com,52,High
+BL-224,gamerant-blog.example,/categories/valorant-accounts,nofollow,Live,2026-09-25,https://gamerant-blog.example/valorant-accounts-guide,g2g.com,61,Medium
+BL-225,pcgamerhub.example,/categories/genshin-impact-top-up,dofollow,Lost,2026-09-26,https://pcgamerhub.example/genshin-impact-top-up-guide,G2G,36,Low
