@@ -42,3 +42,646 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 @keyframes dashpulse{50%{opacity:.45}}
 </style>
 </head>
+<body>
+<div id="dash-root">
+<style>
+.g-wrap{font-family:var(--font-anthropic-sans);color:var(--color-fg);display:flex;flex-direction:column;gap:var(--cds-gap-lg)}
+.g-title{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0}
+.g-lede{margin:var(--cds-gap-xs) 0 0;color:var(--color-fg)}
+.g-note{margin:var(--cds-gap-xs) 0 0;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.g-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--cds-gap-md);background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-md)}
+.g-field{display:flex;flex-direction:column;gap:2px;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);min-width:0}
+.g-field input,.g-field select{font:inherit;font-size:var(--cds-font-size-body);color:var(--color-fg)}
+.g-in{background:var(--color-bg);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:5px 8px;min-width:0;max-width:100%}
+.g-in.g-invalid{border-color:var(--color-bad)}
+.g-btn{font:inherit;font-size:var(--cds-font-size-caption);background:var(--color-bg);color:var(--color-fg);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:6px 10px;cursor:pointer;white-space:nowrap}
+.g-btn:hover{border-color:var(--color-fg-muted)}
+.g-btn.g-on{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
+.g-btn-row{display:flex;gap:6px;flex-wrap:wrap}
+.g-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--color-border-line);padding-bottom:0;scrollbar-width:thin}
+.g-tab{font:inherit;font-size:var(--cds-font-size-caption);background:none;border:0;border-bottom:2px solid transparent;color:var(--color-fg-muted);padding:8px 10px;cursor:pointer;white-space:nowrap}
+.g-tab[aria-selected="true"]{color:var(--color-fg);border-bottom-color:var(--color-fg);font-weight:var(--cds-font-weight-medium)}
+.g-sec{display:flex;flex-direction:column;gap:var(--cds-gap-lg)}
+.g-h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0}
+.g-h3{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium);margin:0}
+.g-purpose{margin:2px 0 0;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.g-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);display:flex;flex-direction:column;gap:var(--cds-gap-sm);min-width:0}
+.g-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--cds-gap-sm);flex-wrap:wrap}
+.g-grid{display:grid;gap:var(--cds-gap-md);grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.g-grid-2{display:grid;gap:var(--cds-gap-md);grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+.g-kpi-l{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.g-kpi-v{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);font-variant-numeric:tabular-nums;line-height:1.15;min-height:1.15em}
+.g-kpi-s{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.g-chg{font-variant-numeric:tabular-nums;font-weight:var(--cds-font-weight-medium)}
+.g-good{color:var(--color-ok)}.g-bad{color:var(--color-bad)}.g-warnc{color:var(--color-warn)}.g-flat{color:var(--color-fg-muted)}
+.g-mini{display:flex;flex-direction:column;gap:4px}
+.g-mini-row{display:flex;justify-content:space-between;gap:8px;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
+.g-mini-row span:first-child{color:var(--color-fg-muted)}
+.g-chart{position:relative;min-height:240px;width:100%}
+.g-chart-sm{position:relative;min-height:200px;width:100%}
+.g-chart svg text{font-size:var(--cds-font-size-caption);fill:var(--cds-text-secondary);font-family:var(--font-anthropic-sans)}
+.g-chart-sm svg text{font-size:var(--cds-font-size-caption);fill:var(--cds-text-secondary);font-family:var(--font-anthropic-sans)}
+.g-tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:6px 8px;font-size:var(--cds-font-size-caption);white-space:nowrap;z-index:5;font-variant-numeric:tabular-nums}
+.g-tip b{font-weight:var(--cds-font-weight-medium)}
+.g-legend{display:flex;gap:var(--cds-gap-md);flex-wrap:wrap;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.g-sw{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:5px}
+.g-sw-dash{border-top-style:dashed}
+.g-sw-dot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:middle;margin-right:5px}
+.g-tw{overflow-x:auto;width:100%}
+.g-t{width:100%;border-collapse:collapse;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
+.g-t th{text-align:left;font-weight:var(--cds-font-weight-medium);color:var(--color-fg-muted);padding:6px 8px;border-bottom:1px solid var(--color-border-line);white-space:nowrap;user-select:none}
+.g-t th[data-sort]{cursor:pointer}
+.g-t th[data-sort]::after{content:" ↕";opacity:.35}
+.g-t th.g-asc::after{content:" ▲";opacity:1}
+.g-t th.g-desc::after{content:" ▼";opacity:1}
+.g-t td{padding:6px 8px;border-bottom:1px solid var(--color-border-line);vertical-align:top}
+.g-t td.n,.g-t th.n{text-align:right}
+.g-t tr.g-click{cursor:pointer}
+.g-t tr.g-click:hover td{background:color-mix(in srgb,var(--color-fg) 4%,transparent)}
+.g-t tr.g-sel td{background:color-mix(in srgb,var(--color-fg) 7%,transparent)}
+.g-url{word-break:break-all;min-width:160px}
+.g-sub td{background:var(--color-bg);padding:0 8px 10px 28px}
+.g-sub .g-t{margin-top:4px}
+.g-caret{display:inline-block;width:1em;color:var(--color-fg-muted)}
+.g-pill{display:inline-block;padding:1px 7px;border-radius:999px;font-size:var(--cds-font-size-caption);border:1px solid currentColor;white-space:nowrap}
+.g-empty{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:0}
+.g-link{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-decoration-style:dotted;cursor:pointer;text-align:left}
+.g-filters{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm);align-items:flex-end}
+.g-list{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:6px;font-size:var(--cds-font-size-caption)}
+.g-list li b{font-weight:var(--cds-font-weight-medium)}
+.g-attn{display:flex;flex-direction:column;gap:8px}
+.g-attn-i{display:flex;gap:10px;align-items:flex-start;font-size:var(--cds-font-size-caption)}
+.g-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:0 0 8px;background:var(--color-fg-muted)}
+.g-dot.g-bad{background:var(--color-bad)}.g-dot.g-warnc{background:var(--color-warn)}.g-dot.g-good{background:var(--color-ok)}
+.g-form{display:grid;gap:var(--cds-gap-sm);grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));align-items:end}
+.g-form .g-wide{grid-column:1/-1}
+.g-msg{font-size:var(--cds-font-size-caption);color:var(--color-bad);margin:0}
+.g-ok{font-size:var(--cds-font-size-caption);color:var(--color-ok);margin:0}
+.g-defs{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.g-defs summary{cursor:pointer;color:var(--color-fg)}
+.g-defs dl{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:4px 14px;margin:10px 0}
+.g-defs dt{color:var(--color-fg);font-weight:var(--cds-font-weight-medium)}
+.g-defs dd{margin:0}
+.g-matrix td.g-cell{text-align:center;min-width:72px}
+.g-matrix tr.g-me td:first-child{font-weight:var(--cds-font-weight-medium)}
+.g-row-hl td{background:color-mix(in srgb,var(--color-warn) 9%,transparent)}
+@media print{.g-tabs,.g-bar .g-btn,.g-filters{display:none}.g-sec{break-before:page}}
+</style>
+
+<div class="g-wrap">
+  <header id="top">
+    <h1 class="g-title">G2G SEO &amp; AI Search Intelligence</h1>
+    <p class="g-lede" id="lede">GSC organic clicks were <span data-draw="dir" data-key="clicks">—</span> <span data-draw="v" data-source="kpi_overview" data-field="change_abs_pct" data-where="key=clicks" data-fmt="pctabs">—</span> and GA4 organic revenue <span data-draw="dir" data-key="revenue">—</span> <span data-draw="v" data-source="kpi_overview" data-field="change_abs_pct" data-where="key=revenue" data-fmt="pctabs">—</span> <span data-draw="cmp-label">—</span>.</p>
+    <p class="g-note">Prototype: every figure is sample data until GSC, GA4, Peec AI, SEMrush and Screaming Frog are connected.</p>
+  </header>
+
+  <form class="g-bar" id="period-bar" aria-label="Reporting period">
+    <label class="g-field">Start date<input class="g-in" type="date" id="p-start" min="2025-09-01" max="2026-12-15"></label>
+    <label class="g-field">End date<input class="g-in" type="date" id="p-end" min="2025-09-01" max="2026-12-15"></label>
+    <label class="g-field">Compare to<select class="dash-select" id="p-cmp"><option value="prev">Previous period</option><option value="yoy">Same period last year</option></select></label>
+    <div class="g-btn-row">
+      <button type="button" class="g-btn" data-days="7">Last 7 days</button>
+      <button type="button" class="g-btn" data-days="28">Last 28 days</button>
+      <button type="button" class="g-btn" data-days="90">Last 90 days</button>
+      <button type="submit" class="g-btn g-on">Apply period</button>
+    </div>
+    <p class="g-msg" id="p-msg" hidden>Pick a start date on or before the end date. Same-period-last-year needs dates from 2026-08-31 onward.</p>
+  </form>
+
+  <nav class="g-tabs" role="tablist" aria-label="Dashboard sections">
+    <button class="g-tab" role="tab" data-tab="overview" aria-selected="true">1 · Performance Overview</button>
+    <button class="g-tab" role="tab" data-tab="keypages" aria-selected="false">2 · Keypages</button>
+    <button class="g-tab" role="tab" data-tab="keywords" aria-selected="false">3 · Keyword Rankings</button>
+    <button class="g-tab" role="tab" data-tab="revenue" aria-selected="false">4 · Organic Revenue</button>
+    <button class="g-tab" role="tab" data-tab="combined" aria-selected="false">5 · Combined Performance</button>
+    <button class="g-tab" role="tab" data-tab="ai" aria-selected="false">6 · AI Visibility</button>
+    <button class="g-tab" role="tab" data-tab="offpage" aria-selected="false">7 · Off-page SEO</button>
+    <button class="g-tab" role="tab" data-tab="technical" aria-selected="false">8 · Technical SEO</button>
+    <button class="g-tab" role="tab" data-tab="actions" aria-selected="false">9 · Analysis &amp; Actions</button>
+    <button class="g-tab" role="tab" data-tab="weekly" aria-selected="false">10 · Weekly Snapshot</button>
+  </nav>
+
+  <!-- 1 PERFORMANCE OVERVIEW -->
+  <section class="g-sec" id="overview" role="tabpanel">
+    <div><h2 class="g-h2">Performance Overview</h2><p class="g-purpose">High-level organic performance and SEO health for the selected period.</p></div>
+    <div class="g-grid" id="ov-kpis">
+      <div class="g-card" id="kpi-clicks" data-embeddable>
+        <span class="g-kpi-l">GSC Organic Clicks</span>
+        <span class="g-kpi-v dash-skeleton" data-draw="v" data-source="kpi_overview" data-field="current" data-where="key=clicks" data-fmt="short"></span>
+        <span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="kpi_overview" data-field="change_pct" data-where="key=clicks" data-good="up" data-fmt="pct">—</span><span data-draw="cmp-label">—</span></span>
+      </div>
+      <div class="g-card" id="kpi-revenue" data-embeddable>
+        <span class="g-kpi-l">GA4 Organic Revenue</span>
+        <span class="g-kpi-v dash-skeleton" data-draw="v" data-source="kpi_overview" data-field="current" data-where="key=revenue" data-fmt="usdshort"></span>
+        <span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="kpi_overview" data-field="change_pct" data-where="key=revenue" data-good="up" data-fmt="pct">—</span><span data-draw="cmp-label">—</span></span>
+      </div>
+      <div class="g-card" id="kpi-pages" data-embeddable>
+        <span class="g-kpi-l">Priority Landing Pages (with clicks)</span>
+        <span class="g-kpi-v dash-skeleton" data-draw="v" data-source="kpi_overview" data-field="current" data-where="key=pages" data-fmt="num"></span>
+        <span class="g-kpi-s"><span>previous</span><span data-draw="v" data-source="kpi_overview" data-field="previous" data-where="key=pages" data-fmt="num">—</span></span>
+      </div>
+      <div class="g-card" id="kpi-pairs" data-embeddable>
+        <span class="g-kpi-l">Tracked Keyword–URL Pairs</span>
+        <span class="g-kpi-v dash-skeleton" data-draw="v" data-source="kpi_overview" data-field="current" data-where="key=pairs" data-fmt="num"></span>
+        <span class="g-kpi-s"><span>previous</span><span data-draw="v" data-source="kpi_overview" data-field="previous" data-where="key=pairs" data-fmt="num">—</span></span>
+      </div>
+    </div>
+
+    <div class="g-card" id="ov-perf" data-embeddable>
+      <div class="g-card-head">
+        <div><h3 class="g-h3">Organic Search Performance</h3><p class="g-purpose">Daily, current period against the comparison period. Red dots mark days more than 2.5 standard deviations from the trailing 28-day mean.</p></div>
+        <div class="g-btn-row" id="ov-metric" role="group" aria-label="Metric">
+          <button type="button" class="g-btn g-on" data-metric="clicks">No. of Clicks</button>
+          <button type="button" class="g-btn" data-metric="position">Average Position</button>
+          <button type="button" class="g-btn" data-metric="revenue">Revenue</button>
+        </div>
+      </div>
+      <div class="g-legend"><span><i class="g-sw" data-draw="sw0"></i>Current period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--cds-chart-muted)"></i>Comparison period</span><span><i class="g-sw-dot" style="background:var(--cds-chart-status-critical)"></i>Anomaly</span></div>
+      <div class="g-chart" data-draw="ov-chart" data-source="overview_daily"></div>
+    </div>
+
+    <div class="g-grid-2">
+      <div class="g-card" id="ov-attention" data-embeddable>
+        <h3 class="g-h3">What Needs Attention</h3>
+        <p class="g-purpose">Signals for the selected period. They point to where to look, not to a confirmed cause.</p>
+        <div class="g-attn" data-draw="ov-attn" data-source="attention"></div>
+      </div>
+      <div class="g-card" id="ov-events" data-embeddable>
+        <h3 class="g-h3">External Factors &amp; Search Industry Insights</h3>
+        <p class="g-purpose">Contextual signals only, not confirmed explanations. Rows overlapping the selected period are highlighted.</p>
+        <div class="g-tw"><table class="g-t" data-source="external_events" data-row-key="event">
+          <thead><tr><th data-field="event">Event</th><th data-field="category">Category</th><th data-field="announced">Announced</th><th data-field="period_start">Relevant period</th><th data-field="affected">Affected topic / market</th><th data-field="source">Source</th></tr></thead>
+          <tbody data-draw="ov-events"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 KEYPAGES -->
+  <section class="g-sec" id="keypages" role="tabpanel" hidden>
+    <div><h2 class="g-h2">Keypages</h2><p class="g-purpose">GSC performance of priority landing pages. Click a row to see the Main Keywords assigned to that exact URL. Movement = comparison position − current position, so positive means improved.</p></div>
+    <div class="g-card" id="kp-filters">
+      <div class="g-filters" data-filter="kp">
+        <label class="g-field">URL<input class="g-in" data-p="kp_q" placeholder="e.g. accounts or ^/categories/(wow|osrs)"></label>
+        <label class="g-field">Match<select class="dash-select" data-p="kp_mode"><option value="contains">Contains</option><option value="exact">Exact URL match</option><option value="notcontains">Doesn't contain</option><option value="regex">Regex match</option><option value="notregex">Regex don't match</option></select></label>
+        <label class="g-field">Logic<select class="dash-select" data-p="kp_logic"><option value="and">AND</option><option value="or">OR</option></select></label>
+        <label class="g-field">Second condition<input class="g-in" data-p="kp_q2" placeholder="optional"></label>
+        <label class="g-field">Match<select class="dash-select" data-p="kp_mode2"><option value="contains">Contains</option><option value="exact">Exact URL match</option><option value="notcontains">Doesn't contain</option><option value="regex">Regex match</option><option value="notregex">Regex don't match</option></select></label>
+        <button type="button" class="g-btn" data-clear="kp">Clear</button>
+      </div>
+      <div class="g-filters" data-presets="kp">
+        <label class="g-field">Saved presets<select class="dash-select" data-draw="preset-sel" data-section="kp" data-source="filter_presets"></select></label>
+        <label class="g-field">Preset name<input class="g-in" data-preset-name="kp" placeholder="Name to save as"></label>
+        <button type="button" class="g-btn" data-preset-save="kp">Save / update</button>
+        <button type="button" class="g-btn" data-preset-del="kp">Delete</button>
+        <p class="g-msg" data-preset-msg="kp" hidden>That wasn’t saved.</p>
+      </div>
+    </div>
+    <div class="g-card" id="kp-perf" data-embeddable>
+      <h3 class="g-h3">Daily GSC clicks · <span data-draw="kp-chart-label">—</span></h3>
+      <div class="g-legend"><span><i class="g-sw" data-draw="sw0"></i>Current period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--cds-chart-muted)"></i>Comparison period</span><span><i class="g-sw-dot" style="background:var(--cds-chart-status-critical)"></i>Anomaly</span></div>
+      <div class="g-chart" data-draw="kp-chart" data-source="keypages_daily"></div>
+    </div>
+    <div class="g-card" id="kp-table-card" data-embeddable>
+      <h3 class="g-h3">Landing page performance</h3>
+      <div class="g-tw"><table class="g-t" data-source="keypages_table" data-row-key="landing_page" data-table="kp-table">
+        <thead><tr><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Comparison</th><th class="n" data-field="change_pct" data-sort="change_pct">Δ</th><th class="n" data-field="impressions" data-sort="impressions">Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Comparison</th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ</th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="prev_position" data-sort="prev_position">Comparison</th><th class="n" data-field="movement" data-sort="movement">Movement</th><th class="n" data-field="main_keywords" data-sort="main_keywords">Main Keywords</th><th data-field="status" data-sort="status">Status</th></tr></thead>
+        <tbody data-draw="kp-table"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 3 KEYWORD RANKINGS -->
+  <section class="g-sec" id="keywords" role="tabpanel" hidden>
+    <div><h2 class="g-h2">Keyword Rankings</h2><p class="g-purpose">Exact keyword + landing page pairs from GSC. Ranking movement = previous position − current position, so positive means improved.</p></div>
+    <div class="g-card" id="kw-filters">
+      <div class="g-filters" data-filter="kw">
+        <label class="g-field">Keyword<input class="g-in" data-p="kw_q" placeholder="e.g. gold"></label>
+        <label class="g-field">Match<select class="dash-select" data-p="kw_mode"><option value="contains">Contains</option><option value="exact">Exact match</option><option value="notcontains">Doesn't contain</option><option value="regex">Regex match</option><option value="notregex">Regex don't match</option></select></label>
+        <label class="g-field">URL filter<input class="g-in" data-p="kw_url" placeholder="URL contains / regex"></label>
+        <label class="g-field">URL match<select class="dash-select" data-p="kw_url_mode"><option value="contains">Contains</option><option value="exact">Exact URL match</option><option value="notcontains">Doesn't contain</option><option value="regex">Regex match</option><option value="notregex">Regex don't match</option></select></label>
+        <label class="g-field">Landing page<select class="dash-select" data-p="kw_page" data-draw="kw-page-sel" data-source="main_keyword_assignments"></select></label>
+        <label class="g-field">Search volume min<input class="g-in" type="number" min="0" data-p="kw_vmin" style="width:8em"></label>
+        <label class="g-field">max<input class="g-in" type="number" min="0" data-p="kw_vmax" style="width:8em"></label>
+        <label class="g-field">Position min<input class="g-in" type="number" min="0" step="0.1" data-p="kw_pmin" style="width:6em"></label>
+        <label class="g-field">max<input class="g-in" type="number" min="0" step="0.1" data-p="kw_pmax" style="width:6em"></label>
+        <button type="button" class="g-btn" data-clear="kw">Clear</button>
+      </div>
+      <div class="g-filters" data-presets="kw">
+        <label class="g-field">Saved presets<select class="dash-select" data-draw="preset-sel" data-section="kw" data-source="filter_presets"></select></label>
+        <label class="g-field">Preset name<input class="g-in" data-preset-name="kw" placeholder="Name to save as"></label>
+        <button type="button" class="g-btn" data-preset-save="kw">Save / update</button>
+        <button type="button" class="g-btn" data-preset-del="kw">Delete</button>
+        <p class="g-msg" data-preset-msg="kw" hidden>That wasn’t saved.</p>
+      </div>
+    </div>
+    <div class="g-card" id="kw-perf" data-embeddable>
+      <h3 class="g-h3">Daily average position · <span data-draw="kw-chart-label">—</span></h3>
+      <p class="g-purpose">Click a row below to chart that keyword–URL pair. Higher on the chart is a better ranking.</p>
+      <div class="g-legend"><span><i class="g-sw" data-draw="sw0"></i>Current period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--cds-chart-muted)"></i>Comparison period</span></div>
+      <div class="g-chart" data-draw="kw-chart" data-source="keyword_daily"></div>
+    </div>
+    <div class="g-card" id="kw-table-card" data-embeddable>
+      <h3 class="g-h3">Keyword performance</h3>
+      <div class="g-tw"><table class="g-t" data-source="keyword_table" data-row-key="query,landing_page" data-table="kw-table">
+        <thead><tr><th data-field="query" data-sort="query">Exact Keyword</th><th data-field="landing_page" data-sort="landing_page">Exact URL</th><th class="n" data-field="search_volume" data-sort="search_volume">Search Volume</th><th class="n" data-field="impressions" data-sort="impressions">GSC Impressions</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="movement" data-sort="movement">Movement</th><th data-field="status" data-sort="status">Status</th></tr></thead>
+        <tbody data-draw="kw-table"></tbody>
+      </table></div>
+    </div>
+    <div class="g-card" id="kw-analysis" data-embeddable>
+      <h3 class="g-h3">Ranking analysis</h3>
+      <p class="g-purpose">Built from the filtered keyword table above.</p>
+      <div class="g-tw"><table class="g-t" data-source="keyword_analysis" data-row-key="id">
+        <thead><tr><th data-field="type">Finding</th><th data-field="query">Keyword</th><th data-field="landing_page">URL</th><th data-field="detail">Detail</th></tr></thead>
+        <tbody data-draw="kw-analysis"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 4 ORGANIC REVENUE -->
+  <section class="g-sec" id="revenue" role="tabpanel" hidden>
+    <div><h2 class="g-h2">Organic Revenue</h2><p class="g-purpose">GA4 organic search revenue by landing page, with URL variants consolidated under their parent page. Click a row to chart one page.</p></div>
+    <div class="g-card" id="rv-filters">
+      <div class="g-filters" data-filter="rv">
+        <label class="g-field">Parent landing page<input class="g-in" data-p="rv_q" placeholder="e.g. gold"></label>
+        <label class="g-field">Match<select class="dash-select" data-p="rv_mode"><option value="contains">Contains</option><option value="exact">Exact URL match</option><option value="notcontains">Doesn't contain</option><option value="regex">Regex match</option><option value="notregex">Regex don't match</option></select></label>
+        <label class="g-field">Logic<select class="dash-select" data-p="rv_logic"><option value="and">AND</option><option value="or">OR</option></select></label>
+        <label class="g-field">Second condition<input class="g-in" data-p="rv_q2" placeholder="optional"></label>
+        <label class="g-field">Match<select class="dash-select" data-p="rv_mode2"><option value="contains">Contains</option><option value="exact">Exact URL match</option><option value="notcontains">Doesn't contain</option><option value="regex">Regex match</option><option value="notregex">Regex don't match</option></select></label>
+        <button type="button" class="g-btn" data-clear="rv">Clear</button>
+      </div>
+      <div class="g-filters" data-presets="rv">
+        <label class="g-field">Saved presets<select class="dash-select" data-draw="preset-sel" data-section="rv" data-source="filter_presets"></select></label>
+        <label class="g-field">Preset name<input class="g-in" data-preset-name="rv" placeholder="Name to save as"></label>
+        <button type="button" class="g-btn" data-preset-save="rv">Save / update</button>
+        <button type="button" class="g-btn" data-preset-del="rv">Delete</button>
+        <p class="g-msg" data-preset-msg="rv" hidden>That wasn’t saved.</p>
+      </div>
+    </div>
+    <div class="g-card" id="rv-perf" data-embeddable>
+      <h3 class="g-h3">Daily organic revenue · <span data-draw="rv-chart-label">—</span></h3>
+      <div class="g-legend"><span><i class="g-sw" data-draw="sw0"></i>Current period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--cds-chart-muted)"></i>Comparison period</span><span><i class="g-sw-dot" style="background:var(--cds-chart-status-critical)"></i>Anomaly</span></div>
+      <div class="g-chart" data-draw="rv-chart" data-source="revenue_daily"></div>
+    </div>
+    <div class="g-card" id="rv-table-card" data-embeddable>
+      <h3 class="g-h3">Revenue by parent landing page</h3>
+      <div class="g-tw"><table class="g-t" data-source="revenue_table" data-row-key="landing_page" data-table="rv-table">
+        <thead><tr><th data-field="landing_page" data-sort="landing_page">Parent Landing Page</th><th class="n" data-field="revenue" data-sort="revenue">Organic Revenue</th><th class="n" data-field="prev_revenue" data-sort="prev_revenue">Comparison</th><th class="n" data-field="change_pct" data-sort="change_pct">Change</th><th class="n" data-field="variants" data-sort="variants">URL variants</th><th data-field="trend" data-sort="trend">Trend</th></tr></thead>
+        <tbody data-draw="rv-table"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 5 COMBINED -->
+  <section class="g-sec" id="combined" role="tabpanel" hidden>
+    <div><h2 class="g-h2">Combined Landing Page Performance</h2><p class="g-purpose">Organic search, revenue, AI visibility, backlinks and technical health for each parent landing page. Signals need the affected URL and timing checked before drawing conclusions.</p></div>
+    <div class="g-card" id="cb-filters">
+      <div class="g-filters" data-filter="cb">
+        <label class="g-field">URL<input class="g-in" data-p="cb_q" placeholder="e.g. top-up"></label>
+        <label class="g-field">Match<select class="dash-select" data-p="cb_mode"><option value="contains">Contains</option><option value="exact">Exact URL match</option><option value="notcontains">Doesn't contain</option><option value="regex">Regex match</option><option value="notregex">Regex don't match</option></select></label>
+        <label class="g-field">Logic<select class="dash-select" data-p="cb_logic"><option value="and">AND</option><option value="or">OR</option></select></label>
+        <label class="g-field">Second condition<input class="g-in" data-p="cb_q2" placeholder="optional"></label>
+        <label class="g-field">Match<select class="dash-select" data-p="cb_mode2"><option value="contains">Contains</option><option value="exact">Exact URL match</option><option value="notcontains">Doesn't contain</option><option value="regex">Regex match</option><option value="notregex">Regex don't match</option></select></label>
+        <button type="button" class="g-btn" data-clear="cb">Clear</button>
+      </div>
+      <div class="g-filters" data-presets="cb">
+        <label class="g-field">Saved presets<select class="dash-select" data-draw="preset-sel" data-section="cb" data-source="filter_presets"></select></label>
+        <label class="g-field">Preset name<input class="g-in" data-preset-name="cb" placeholder="Name to save as"></label>
+        <button type="button" class="g-btn" data-preset-save="cb">Save / update</button>
+        <button type="button" class="g-btn" data-preset-del="cb">Delete</button>
+        <p class="g-msg" data-preset-msg="cb" hidden>That wasn’t saved.</p>
+      </div>
+    </div>
+    <div class="g-card" id="cb-table-card" data-embeddable>
+      <h3 class="g-h3">Cross-source landing page table</h3>
+      <div class="g-tw"><table class="g-t" data-source="combined_table" data-row-key="landing_page" data-table="cb-table">
+        <thead><tr><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="clicks_change_pct" data-sort="clicks_change_pct">Clicks Δ</th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="revenue" data-sort="revenue">Organic Revenue</th><th class="n" data-field="revenue_change_pct" data-sort="revenue_change_pct">Revenue Δ</th><th class="n" data-field="ai_visibility" data-sort="ai_visibility">AI Visibility</th><th class="n" data-field="referring_domains" data-sort="referring_domains">Referring Domains</th><th class="n" data-field="technical_alerts" data-sort="technical_alerts">Technical Alerts</th><th data-field="signal" data-sort="signal">Signal</th></tr></thead>
+        <tbody data-draw="cb-table"></tbody>
+      </table></div>
+    </div>
+    <div class="g-grid-2">
+      <div class="g-card" id="cb-analysis" data-embeddable>
+        <h3 class="g-h3">Cross-channel analysis</h3>
+        <p class="g-purpose">Opportunities and potential issues across the filtered pages.</p>
+        <div class="g-tw"><table class="g-t" data-source="combined_analysis" data-row-key="id">
+          <thead><tr><th data-field="type">Finding</th><th data-field="landing_page">Landing page</th><th data-field="detail">Detail</th></tr></thead>
+          <tbody data-draw="cb-analysis"></tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="g-card" id="cb-gsc" data-embeddable>
+      <h3 class="g-h3">GSC Technical Warnings &amp; Alerts</h3>
+      <div class="g-tw"><table class="g-t" data-source="gsc_health" data-row-key="area">
+        <thead><tr><th data-field="area">Area</th><th data-field="status">Status</th><th data-field="metric">Metric</th><th class="n" data-field="value">Current</th><th class="n" data-field="prev_value">Previous</th><th data-field="detail">Detail</th></tr></thead>
+        <tbody data-draw="gsc-health"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 6 AI VISIBILITY -->
+  <section class="g-sec" id="ai" role="tabpanel" hidden>
+    <div><h2 class="g-h2">AI Visibility</h2><p class="g-purpose">G2G visibility and citations across AI search platforms (Peec AI, GSC generative AI data). Metrics stay specific to their provider and platform.</p></div>
+    <div class="g-grid" id="ai-kpis">
+      <div class="g-card" id="ai-k-vis" data-embeddable><span class="g-kpi-l">AI Visibility (avg of platforms)</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=visibility" data-fmt="p1"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="ai_kpis" data-field="change" data-where="key=visibility" data-good="up" data-fmt="pp">—</span><span>vs previous Peec AI period</span></span></div>
+      <div class="g-card" id="ai-k-cit" data-embeddable><span class="g-kpi-l">AI Citations</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=citations" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="ai_kpis" data-field="change" data-where="key=citations" data-good="up" data-fmt="pct">—</span><span>vs previous Peec AI period</span></span></div>
+      <div class="g-card" id="ai-k-prompts" data-embeddable><span class="g-kpi-l">Prompts where G2G is cited</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=prompts_cited" data-fmt="num"></span><span class="g-kpi-s"><span>of</span><span data-draw="v" data-source="ai_kpis" data-field="prev" data-where="key=prompts_cited" data-fmt="num">—</span><span>tracked prompts</span></span></div>
+      <div class="g-card" id="ai-k-pages" data-embeddable><span class="g-kpi-l">Cited landing pages</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=cited_pages" data-fmt="num"></span><span class="g-kpi-s"><span>distinct URLs across platforms</span></span></div>
+      <div class="g-card" id="ai-k-ref" data-embeddable><span class="g-kpi-l">AI referral users · G2G (latest week)</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=referral_users" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="ai_kpis" data-field="change" data-where="key=referral_users" data-good="up" data-fmt="pct">—</span><span>week over week · GA4</span></span></div>
+    </div>
+    <div class="g-card" id="ai-rank-vs" data-embeddable>
+      <h3 class="g-h3">SEO Ranking vs AI Visibility</h3>
+      <p class="g-purpose">GSC average position is for the same keyword and landing page in the selected period.</p>
+      <div class="g-tw"><table class="g-t" data-source="ai_table" data-row-key="prompt" data-table="ai-table">
+        <thead><tr><th data-field="prompt" data-sort="prompt">Keyword / Prompt</th><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="gsc_position" data-sort="gsc_position">GSC Avg Position</th><th class="n" data-field="ai_visibility" data-sort="ai_visibility">AI Visibility</th><th class="n" data-field="visibility_change" data-sort="visibility_change">Δ</th><th class="n" data-field="citations" data-sort="citations">Citations</th><th data-field="top_competitor" data-sort="top_competitor">Top competitor cited</th><th data-field="signal" data-sort="signal">Signal</th></tr></thead>
+        <tbody data-draw="ai-table"></tbody>
+      </table></div>
+    </div>
+    <div class="g-grid-2">
+      <div class="g-card" id="ai-trend-card" data-embeddable>
+        <h3 class="g-h3">Historical visibility, last 13 weeks</h3>
+        <div class="g-legend" data-draw="ai-legend" data-source="peec_ai_visibility_weekly"></div>
+        <div class="g-chart" data-draw="ai-trend" data-source="peec_ai_visibility_weekly"></div>
+      </div>
+      <div class="g-card" id="ai-platforms-card" data-embeddable>
+        <h3 class="g-h3">By AI platform</h3>
+        <div class="g-tw"><table class="g-t" data-source="ai_platforms" data-row-key="platform">
+          <thead><tr><th data-field="platform">Platform</th><th class="n" data-field="visibility_pct">Visibility</th><th class="n" data-field="change_pp">Δ</th><th class="n" data-field="citations">Citations</th><th class="n" data-field="cited_urls">Cited URLs</th><th class="n" data-field="brand_mentions">Brand mentions</th></tr></thead>
+          <tbody data-draw="ai-platforms"></tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="g-grid-2">
+      <div class="g-card" id="ai-citations-card" data-embeddable>
+        <h3 class="g-h3">Citation URLs by platform</h3>
+        <div class="g-tw"><table class="g-t" data-source="ai_citation_changes" data-row-key="platform,citation_url">
+          <thead><tr><th data-field="platform">Platform</th><th data-field="citation_url">Citation URL</th><th class="n" data-field="frequency">Frequency</th><th class="n" data-field="change">Δ</th></tr></thead>
+          <tbody data-draw="ai-cit"></tbody>
+        </table></div>
+      </div>
+      <div class="g-card" id="ai-gap-card" data-embeddable>
+        <h3 class="g-h3">Prompts where competitors are cited but G2G is not</h3>
+        <div class="g-tw"><table class="g-t" data-source="peec_ai_prompts" data-row-key="prompt">
+          <thead><tr><th data-field="prompt">Prompt</th><th data-field="top_competitor">Competitor cited</th><th data-field="top_platform">Platform</th><th class="n" data-field="ai_visibility_pct">G2G visibility</th></tr></thead>
+          <tbody data-draw="ai-gap"></tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="g-card" id="ai-brand-ranking" data-embeddable>
+      <div class="g-card-head">
+        <div><h3 class="g-h3">AI ranking for brand mentions · Peec AI</h3><p class="g-purpose">Brands by AI model on tracked brand prompts. Darker cells are stronger; for position, lower (named earlier) is stronger.</p></div>
+        <div class="g-btn-row" id="bm-metric" role="group" aria-label="Matrix metric">
+          <button type="button" class="g-btn g-on" data-bm="visibility_pct">Visibility</button>
+          <button type="button" class="g-btn" data-bm="sentiment">Sentiment</button>
+          <button type="button" class="g-btn" data-bm="avg_position">Position</button>
+          <button type="button" class="g-btn" data-bm="share_of_voice_pct">Share of Voice</button>
+        </div>
+      </div>
+      <div class="g-tw"><table class="g-t g-matrix" data-source="peec_ai_brand_matrix">
+        <thead data-draw="bm-head" data-source="peec_ai_brand_matrix"></thead>
+        <tbody data-draw="bm-body"></tbody>
+      </table></div>
+    </div>
+    <div class="g-card" id="ai-brand-prompts" data-embeddable>
+      <div class="g-card-head">
+        <div><h3 class="g-h3">Brand prompts · content opportunities</h3><p class="g-purpose">Prompts about G2G, comparisons and the category. Gaps are where content could earn a mention or citation.</p></div>
+        <div class="g-btn-row" id="bp-view" role="group" aria-label="Brand prompts shown">
+          <button type="button" class="g-btn g-on" data-bp="gaps">Content gaps</button>
+          <button type="button" class="g-btn" data-bp="all">All brand prompts</button>
+        </div>
+      </div>
+      <div class="g-tw"><table class="g-t" data-source="ai_brand_prompts" data-row-key="prompt" data-table="ai-bp">
+        <thead><tr><th data-field="prompt" data-sort="prompt">Prompt</th><th data-field="prompt_type" data-sort="prompt_type">Type</th><th data-field="top_platform" data-sort="top_platform">Platform</th><th data-field="g2g_mentioned" data-sort="g2g_mentioned">G2G mentioned</th><th class="n" data-field="g2g_position" data-sort="g2g_position">G2G position</th><th class="n" data-field="visibility_pct" data-sort="visibility_pct">Visibility</th><th class="n" data-field="visibility_change" data-sort="visibility_change">Δ</th><th data-field="g2g_cited" data-sort="g2g_cited">G2G cited</th><th data-field="top_brand" data-sort="top_brand">Top brand</th><th data-field="opportunity" data-sort="opportunity_rank">Content opportunity</th></tr></thead>
+        <tbody data-draw="ai-bp"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 7 OFF-PAGE -->
+  <section class="g-sec" id="offpage" role="tabpanel" hidden>
+    <div><h2 class="g-h2">Off-page SEO</h2><p class="g-purpose">Backlink growth, link quality and link-building activity (SEMrush + internal outreach tracker). Pending placements are never counted as acquired backlinks.</p></div>
+    <div class="g-grid" id="op-kpis">
+      <div class="g-card" id="op-k-rd" data-embeddable><span class="g-kpi-l">Referring domains</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="offpage_kpis" data-field="value" data-where="key=rd" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="offpage_kpis" data-field="change" data-where="key=rd" data-good="up" data-fmt="signed">—</span><span>vs previous week</span></span></div>
+      <div class="g-card" id="op-k-new" data-embeddable><span class="g-kpi-l">New referring domains (latest week)</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="offpage_kpis" data-field="value" data-where="key=new_rd" data-fmt="num"></span></div>
+      <div class="g-card" id="op-k-lost" data-embeddable><span class="g-kpi-l">Lost referring domains (latest week)</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="offpage_kpis" data-field="value" data-where="key=lost_rd" data-fmt="num"></span></div>
+      <div class="g-card" id="op-k-bl" data-embeddable><span class="g-kpi-l">New backlinks (latest week)</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="offpage_kpis" data-field="value" data-where="key=new_bl" data-fmt="num"></span></div>
+    </div>
+    <div class="g-card" id="op-referral" data-embeddable>
+      <h3 class="g-h3">Total referral traffic from backlinks</h3>
+      <p class="g-purpose">GA4 sessions with utm_source=partner and utm_medium=pb, all target URLs, selected period.</p>
+      <div class="g-kpi-s"><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="partner_referral_summary" data-field="sessions" data-where="key=total" data-fmt="num"></span><span>sessions</span><span class="g-chg" data-draw="chg" data-source="partner_referral_summary" data-field="change_pct" data-where="key=total" data-good="up" data-fmt="pct">—</span><span data-draw="cmp-label">—</span></div>
+      <div class="g-legend"><span><i class="g-sw" data-draw="sw0"></i>Current period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--cds-chart-muted)"></i>Comparison period</span><span><i class="g-sw-dot" style="background:var(--cds-chart-status-critical)"></i>Anomaly</span></div>
+      <div class="g-chart" data-draw="ref-chart" data-source="partner_referral_daily"></div>
+    </div>
+    <div class="g-card" id="op-backlinks" data-embeddable>
+      <div class="g-card-head"><h3 class="g-h3">Backlink monitoring</h3>
+        <label class="g-field">Status<select class="dash-select" id="bl-status"><option value="">All statuses</option><option>Live</option><option>Lost</option><option>Nofollow changed</option></select></label></div>
+      <p class="g-purpose">Referral sessions are GA4 sessions to the target URL with utm_source=partner and utm_medium=pb in the selected period, so links to the same target URL share one figure.</p>
+      <div class="g-tw"><table class="g-t" data-source="backlink_table" data-row-key="link_id" data-table="op-backlinks">
+        <thead><tr><th data-field="referring_domain" data-sort="referring_domain">Referring domain</th><th data-field="target_url" data-sort="target_url">Target URL</th><th class="n" data-field="referral_sessions" data-sort="referral_sessions">Referral sessions (target URL)</th><th class="n" data-field="referral_change_pct" data-sort="referral_change_pct">Δ</th><th data-field="link_type" data-sort="link_type">Link type</th><th data-field="status" data-sort="status">Status</th><th data-field="acquired" data-sort="acquired">Acquired</th><th data-field="placement_url">Placement URL</th><th data-field="anchor_text">Anchor text</th><th class="n" data-field="authority_score" data-sort="authority_score">Authority Score</th><th data-field="toxicity" data-sort="toxicity">Toxicity</th></tr></thead>
+        <tbody data-draw="op-backlinks"></tbody>
+      </table></div>
+    </div>
+    <div class="g-card" id="op-product-trend" data-embeddable>
+      <h3 class="g-h3">Organic average position trend · top 10 products per category</h3>
+      <p class="g-purpose">G2G, GSC average position by Thursday–Wednesday week, top 10 products by latest weekly clicks. Change = first week − latest week, so positive means improved.</p>
+      <div class="g-btn-row" id="pp-cats" role="group" aria-label="Product category">
+        <button type="button" class="g-btn g-on" data-cat="Accounts">Accounts</button>
+        <button type="button" class="g-btn" data-cat="Boosting">Boosting</button>
+        <button type="button" class="g-btn" data-cat="Game Coins">Game Coins</button>
+        <button type="button" class="g-btn" data-cat="Gift Cards">Gift Cards</button>
+        <button type="button" class="g-btn" data-cat="Item">Item</button>
+        <button type="button" class="g-btn" data-cat="Payment Card">Payment Card</button>
+        <button type="button" class="g-btn" data-cat="Platform Engagement">Platform Engagement</button>
+        <button type="button" class="g-btn" data-cat="Software &amp; Apps">Software &amp; Apps</button>
+        <button type="button" class="g-btn" data-cat="Top Up">Top Up</button>
+      </div>
+      <div class="g-tw"><table class="g-t" data-source="product_position_trend" data-row-key="category,product">
+        <thead data-draw="pp-head" data-source="product_position_trend"></thead>
+        <tbody data-draw="pp-table"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 8 TECHNICAL -->
+  <section class="g-sec" id="technical" role="tabpanel" hidden>
+    <div><h2 class="g-h2">Technical SEO</h2><p class="g-purpose">Issues from GSC and Screaming Frog, the URLs they affect, and remediation status. KPIs compare the latest crawl with the one before.</p></div>
+    <div class="g-grid" id="te-kpis">
+      <div class="g-card" id="te-k-crawled"><span class="g-kpi-l">URLs crawled</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="technical_kpis" data-field="value" data-where="key=urls_crawled" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="technical_kpis" data-field="change" data-where="key=urls_crawled" data-good="none" data-fmt="signed">—</span><span>vs previous crawl</span></span></div>
+      <div class="g-card" id="te-k-err"><span class="g-kpi-l">Errors</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="technical_kpis" data-field="value" data-where="key=errors" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="technical_kpis" data-field="change" data-where="key=errors" data-good="down" data-fmt="signed">—</span><span>vs previous crawl</span></span></div>
+      <div class="g-card" id="te-k-warn"><span class="g-kpi-l">Warnings</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="technical_kpis" data-field="value" data-where="key=warnings" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="technical_kpis" data-field="change" data-where="key=warnings" data-good="down" data-fmt="signed">—</span><span>vs previous crawl</span></span></div>
+      <div class="g-card" id="te-k-idx"><span class="g-kpi-l">Indexable URLs</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="technical_kpis" data-field="value" data-where="key=indexable" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="technical_kpis" data-field="change" data-where="key=indexable" data-good="up" data-fmt="signed">—</span><span>vs previous crawl</span></span></div>
+      <div class="g-card" id="te-k-nidx"><span class="g-kpi-l">Non-indexable URLs</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="technical_kpis" data-field="value" data-where="key=non_indexable" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="technical_kpis" data-field="change" data-where="key=non_indexable" data-good="down" data-fmt="signed">—</span><span>vs previous crawl</span></span></div>
+      <div class="g-card" id="te-k-crit"><span class="g-kpi-l">Critical issues</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="technical_kpis" data-field="value" data-where="key=critical" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="technical_kpis" data-field="change" data-where="key=critical" data-good="down" data-fmt="signed">—</span><span>vs previous crawl</span></span></div>
+    </div>
+    <div class="g-grid-2">
+      <div class="g-card" id="te-gsc" data-embeddable>
+        <h3 class="g-h3">GSC monitoring</h3>
+        <div class="g-tw"><table class="g-t" data-source="gsc_health" data-row-key="area">
+          <thead><tr><th data-field="area">Area</th><th data-field="status">Status</th><th data-field="metric">Metric</th><th class="n" data-field="value">Current</th><th class="n" data-field="prev_value">Previous</th><th data-field="detail">Detail</th></tr></thead>
+          <tbody data-draw="gsc-health"></tbody>
+        </table></div>
+      </div>
+      </div>
+    <div class="g-card" id="te-audit" data-embeddable>
+      <div class="g-card-head">
+        <div><h3 class="g-h3">Screaming Frog audit results</h3><p class="g-purpose">Crawl of <span data-draw="v" data-source="screaming_frog_audit" data-field="crawl_date" data-row="0" data-fmt="date">—</span>. Change compares URLs affected with the previous crawl.</p></div>
+        <div class="g-btn-row">
+          <label class="g-field">Issue type<select class="dash-select" id="sf-type"><option value="">All types</option><option>Issue</option><option>Warning</option><option>Opportunity</option></select></label>
+          <label class="g-field">Priority<select class="dash-select" id="sf-prio"><option value="">All priorities</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+          <button type="button" class="g-btn g-on" id="sf-run">Run audit / refresh</button>
+        </div>
+      </div>
+      <p class="g-note" id="sf-note" hidden>Audit results re-read. Starting a fresh crawl needs Screaming Frog connected; until then this reloads the latest audit export.</p>
+      <div class="g-tw"><table class="g-t" data-source="screaming_frog_audit_changes" data-row-key="category,issue_name" data-table="te-audit">
+        <thead><tr><th data-field="category" data-sort="category">Category</th><th data-field="issue_name" data-sort="issue_name">Issue</th><th data-field="issue_type" data-sort="issue_type">Type</th><th data-field="issue_priority" data-sort="priority_rank">Priority</th><th class="n" data-field="urls" data-sort="urls">URLs</th><th class="n" data-field="pct_of_total" data-sort="pct_of_total">% of total</th><th class="n" data-field="change" data-sort="change">Change</th></tr></thead>
+        <tbody data-draw="te-audit"></tbody>
+      </table></div>
+    </div>
+    <div class="g-card" id="te-register" data-embeddable>
+      <h3 class="g-h3">Technical issue register</h3>
+      <div class="g-filters" data-filter="te">
+        <label class="g-field">Issue type<select class="dash-select" data-p="te_type" data-draw="te-type-sel" data-source="technical_issues"></select></label>
+        <label class="g-field">Severity<select class="dash-select" data-p="te_sev"><option value="">All</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+        <label class="g-field">Source<select class="dash-select" data-p="te_src"><option value="">All</option><option>GSC</option><option>Screaming Frog</option></select></label>
+        <label class="g-field">Status<select class="dash-select" data-p="te_status"><option value="">All</option><option>Open</option><option>In Progress</option><option>Resolved</option></select></label>
+        <label class="g-field">Affected URL contains<input class="g-in" data-p="te_url" placeholder="e.g. valorant"></label>
+        <button type="button" class="g-btn" data-clear="te">Clear</button>
+      </div>
+      <div class="g-tw"><table class="g-t" data-source="technical_register" data-row-key="issue_id" data-table="te-register">
+        <thead><tr><th data-field="issue" data-sort="issue">Issue</th><th data-field="source" data-sort="source">Source</th><th data-field="issue_type" data-sort="issue_type">Type</th><th class="n" data-field="affected_urls" data-sort="affected_urls">Affected URLs</th><th data-field="severity" data-sort="severity_rank">Severity</th><th data-field="first_detected" data-sort="first_detected">First detected</th><th data-field="status" data-sort="status">Status</th><th data-field="owner" data-sort="owner">Owner</th><th data-field="landing_pages">Priority pages affected</th><th class="n" data-field="linked_clicks_change_pct" data-sort="linked_clicks_change_pct">Their clicks Δ</th></tr></thead>
+        <tbody data-draw="te-register"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 9 ANALYSIS & ACTIONS -->
+  <section class="g-sec" id="actions" role="tabpanel" hidden>
+    <div><h2 class="g-h2">SEO Analysis &amp; Action Tracker</h2><p class="g-purpose">Findings keep the observed change separate from its potential cause. Every action links back to a finding and its URL.</p></div>
+    <div class="g-card" id="ac-findings" data-embeddable>
+      <h3 class="g-h3">Performance findings</h3>
+      <div class="g-tw"><table class="g-t" data-source="findings_all" data-row-key="finding_id" data-table="ac-findings">
+        <thead><tr><th data-field="finding_id" data-sort="finding_id">ID</th><th data-field="finding_date" data-sort="finding_date">Date</th><th data-field="source_section" data-sort="source_section">Source section</th><th data-field="affected" data-sort="affected">Affected URL / keyword</th><th data-field="issue" data-sort="issue">Issue</th><th data-field="observation">Observation &amp; data</th><th data-field="potential_cause">Potential cause</th><th data-field="investigation_notes">Investigation notes</th><th data-field="priority" data-sort="priority_rank">Priority</th></tr></thead>
+        <tbody data-draw="ac-findings"></tbody>
+      </table></div>
+    </div>
+    <details class="g-card" id="ac-add-finding">
+      <summary class="g-h3" style="cursor:pointer">Add a finding</summary>
+      <form class="g-form" id="form-finding">
+        <label class="g-field">Source section<select class="dash-select" name="source_section"><option>Organic search</option><option>Keyword Rankings</option><option>Organic Revenue</option><option>Combined</option><option>AI Visibility</option><option>Off-page SEO</option><option>Technical SEO</option></select></label>
+        <label class="g-field">Affected URL or keyword<input class="g-in" name="affected" required></label>
+        <label class="g-field">Priority<select class="dash-select" name="priority"><option>Critical</option><option>High</option><option selected>Medium</option><option>Low</option></select></label>
+        <label class="g-field g-wide">Issue<input class="g-in" name="issue" required></label>
+        <label class="g-field g-wide">Observation and supporting data<input class="g-in" name="observation"></label>
+        <label class="g-field g-wide">Potential cause (suspected, not confirmed)<input class="g-in" name="potential_cause"></label>
+        <label class="g-field g-wide">Investigation notes<input class="g-in" name="investigation_notes"></label>
+        <div><button type="submit" class="g-btn g-on">Save finding</button></div>
+        <p class="g-msg g-wide" id="finding-msg" hidden>That wasn’t saved. Only editors of this dashboard can add findings.</p>
+      </form>
+    </details>
+    <div class="g-card" id="ac-actions" data-embeddable>
+      <div class="g-card-head"><h3 class="g-h3">SEO Action Tracker</h3>
+        <label class="g-field">Status<select class="dash-select" id="ac-status-filter"><option value="">All</option><option>Not Started</option><option>In Progress</option><option>Completed</option></select></label></div>
+      <div class="g-tw"><table class="g-t" data-source="actions_all" data-row-key="action_id" data-table="ac-actions">
+        <thead><tr><th data-field="action_id" data-sort="action_id">ID</th><th data-field="finding_issue" data-sort="finding_id">Identified issue / action</th><th data-field="category" data-sort="category">Category</th><th data-field="landing_page" data-sort="landing_page">URL</th><th data-field="owner" data-sort="owner">Owner</th><th data-field="implementation_date" data-sort="implementation_date">Implementation</th><th data-field="follow_up_date" data-sort="follow_up_date">Follow-up</th><th data-field="status" data-sort="status">Status</th><th data-field="outcome">Outcome</th></tr></thead>
+        <tbody data-draw="ac-actions"></tbody>
+      </table></div>
+      <p class="g-msg" id="action-upd-msg" hidden>That change wasn’t saved. Only editors of this dashboard can update actions.</p>
+    </div>
+    <details class="g-card" id="ac-add-action">
+      <summary class="g-h3" style="cursor:pointer">Add an action</summary>
+      <form class="g-form" id="form-action">
+        <label class="g-field">Linked finding<select class="dash-select" name="finding_id" data-draw="finding-sel" data-source="findings_all" required></select></label>
+        <label class="g-field">Category<select class="dash-select" name="category"><option>On-page</option><option>Off-page</option><option>Technical</option><option>AI Visibility</option></select></label>
+        <label class="g-field">URL<input class="g-in" name="landing_page" placeholder="/categories/…"></label>
+        <label class="g-field">Owner<input class="g-in" name="owner"></label>
+        <label class="g-field">Implementation date<input class="g-in" type="date" name="implementation_date"></label>
+        <label class="g-field">Follow-up date<input class="g-in" type="date" name="follow_up_date"></label>
+        <label class="g-field">Status<select class="dash-select" name="status"><option>Not Started</option><option>In Progress</option><option>Completed</option></select></label>
+        <label class="g-field g-wide">Recommended action<input class="g-in" name="action" required></label>
+        <label class="g-field g-wide">Outcome (performance after implementation)<input class="g-in" name="outcome"></label>
+        <div><button type="submit" class="g-btn g-on">Save action</button></div>
+        <p class="g-msg g-wide" id="action-msg" hidden>That wasn’t saved. Only editors of this dashboard can add actions.</p>
+      </form>
+    </details>
+  </section>
+
+  <!-- 10 WEEKLY SNAPSHOT -->
+  <section class="g-sec" id="weekly" role="tabpanel" hidden>
+    <div><h2 class="g-h2">Weekly Performance Snapshot</h2><p class="g-purpose">Week <span data-draw="v" data-source="weekly_kpis" data-field="week_start" data-row="0" data-fmt="date">—</span> – <span data-draw="v" data-source="weekly_kpis" data-field="week_end" data-row="0" data-fmt="date">—</span> (Thursday–Wednesday), against the week before. Methodology follows the existing Overview SEO Weekly Snapshot.</p></div>
+    <div class="g-grid" id="wk-kpis">
+      <div class="g-card" id="wk-g2g-us" data-embeddable><span class="g-kpi-l">G2G US · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=G2G US" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=G2G US" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=G2G US" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=G2G US" data-good="up" data-fmt="pct">—</span></span></div>
+      <div class="g-card" id="wk-g2g-id" data-embeddable><span class="g-kpi-l">G2G ID · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=G2G ID" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=G2G ID" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=G2G ID" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=G2G ID" data-good="up" data-fmt="pct">—</span></span></div>
+      <div class="g-card" id="wk-og-us" data-embeddable><span class="g-kpi-l">OffGamers US · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=OffGamers US" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=OffGamers US" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=OffGamers US" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=OffGamers US" data-good="up" data-fmt="pct">—</span></span></div>
+      <div class="g-card" id="wk-og-id" data-embeddable><span class="g-kpi-l">OffGamers ID · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=OffGamers ID" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=OffGamers ID" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=OffGamers ID" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=OffGamers ID" data-good="up" data-fmt="pct">—</span></span></div>
+    </div>
+    <div id="wk-trend">
+      <h3 class="g-h3">Historical trend, last 13 weeks</h3>
+      <div class="g-legend" style="margin:6px 0"><span><i class="g-sw-dot" data-draw="sw0"></i>Organic clicks (bars, left axis)</span><span><i class="g-sw" data-draw="sw1"></i>Organic revenue (line, right axis)</span></div>
+      <div class="g-grid-2">
+        <div class="g-card" id="wk-trend-g2g-us" data-embeddable><span class="g-kpi-l">G2G US</span><div class="g-chart-sm" data-draw="wk-trend" data-bm="G2G|US" data-source="weekly_brand_market"></div></div>
+        <div class="g-card" id="wk-trend-g2g-id" data-embeddable><span class="g-kpi-l">G2G ID</span><div class="g-chart-sm" data-draw="wk-trend" data-bm="G2G|ID" data-source="weekly_brand_market"></div></div>
+        <div class="g-card" id="wk-trend-og-us" data-embeddable><span class="g-kpi-l">OffGamers US</span><div class="g-chart-sm" data-draw="wk-trend" data-bm="OffGamers|US" data-source="weekly_brand_market"></div></div>
+        <div class="g-card" id="wk-trend-og-id" data-embeddable><span class="g-kpi-l">OffGamers ID</span><div class="g-chart-sm" data-draw="wk-trend" data-bm="OffGamers|ID" data-source="weekly_brand_market"></div></div>
+      </div>
+    </div>
+    <div class="g-grid-2">
+      <div class="g-card" id="wk-focus-g2g" data-embeddable>
+        <h3 class="g-h3">Top focus products per service · G2G</h3>
+        <div class="g-tw"><table class="g-t" data-source="weekly_focus" data-row-key="brand,product">
+          <thead><tr><th data-field="service">Service</th><th data-field="product">Product / Service</th><th data-field="focus_keyword">Most competitive keyword</th><th class="n" data-field="us_rank">US Rank</th><th class="n" data-field="movement">WoW</th></tr></thead>
+          <tbody data-draw="wk-focus" data-brand="G2G"></tbody>
+        </table></div>
+      </div>
+      <div class="g-card" id="wk-focus-og" data-embeddable>
+        <h3 class="g-h3">Top focus products per service · OffGamers</h3>
+        <div class="g-tw"><table class="g-t" data-source="weekly_focus" data-row-key="brand,product">
+          <thead><tr><th data-field="service">Service</th><th data-field="product">Product / Service</th><th data-field="focus_keyword">Most competitive keyword</th><th class="n" data-field="us_rank">US Rank</th><th class="n" data-field="movement">WoW</th></tr></thead>
+          <tbody data-draw="wk-focus" data-brand="OffGamers"></tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="g-grid-2">
+      <div class="g-card" id="wk-ai-g2g" data-embeddable>
+        <h3 class="g-h3">AI source traffic · G2G</h3>
+        <div class="g-tw"><table class="g-t" data-source="weekly_ai" data-row-key="brand,source">
+          <thead><tr><th data-field="source">Source</th><th class="n" data-field="users">Users</th><th class="n" data-field="users_wow_pct">WoW</th><th class="n" data-field="revenue">Revenue</th><th class="n" data-field="revenue_wow_pct">WoW</th></tr></thead>
+          <tbody data-draw="wk-ai" data-brand="G2G"></tbody>
+        </table></div>
+      </div>
+      <div class="g-card" id="wk-ai-og" data-embeddable>
+        <h3 class="g-h3">AI source traffic · OffGamers</h3>
+        <div class="g-tw"><table class="g-t" data-source="weekly_ai" data-row-key="brand,source">
+          <thead><tr><th data-field="source">Source</th><th class="n" data-field="users">Users</th><th class="n" data-field="users_wow_pct">WoW</th><th class="n" data-field="revenue">Revenue</th><th class="n" data-field="revenue_wow_pct">WoW</th></tr></thead>
+          <tbody data-draw="wk-ai" data-brand="OffGamers"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <details class="g-defs" id="definitions">
+    <summary>Metric definitions, URL normalisation and data sources</summary>
+    <dl>
+      <dt>Comparison period</dt><dd>Previous period = the same number of days immediately before the start date. Same period last year = shifted back 364 days so weekdays line up.</dd>
+      <dt>Average position</dt><dd>GSC average position, weighted by impressions when several days or pairs are combined. Lower is better.</dd>
+      <dt>Ranking movement</dt><dd>Previous position − current position. Positive = improved.</dd>
+      <dt>Keyword–URL pairs</dt><dd>Every GSC query + page combination is kept separately; the same keyword on two URLs is two records.</dd>
+      <dt>Main Keywords</dt><dd>Up to five per URL, maintained manually in a separate assignment list (not in imported GSC data).</dd>
+      <dt>Search volume</dt><dd>SEMrush US monthly volume. GSC impressions are never used in its place.</dd>
+      <dt>Organic revenue</dt><dd>GA4 totalRevenue for the Organic Search channel group, by Landing page + query string. Each session is attributed once to its landing page, so summing variants under a parent does not double-count.</dd>
+      <dt>URL normalisation</dt><dd>Drop the query string and fragment; drop a leading locale folder (/id/, /th/, /en-us/ …); map /offer/&lt;slug&gt;/&lt;id&gt; to /categories/&lt;slug&gt;; drop a trailing slash.</dd>
+      <dt>AI visibility</dt><dd>Peec AI: share of tracked prompt runs that mention G2G, per platform. No cross-provider trust score.</dd>
+      <dt>Anomaly</dt><dd>A day more than 2.5 standard deviations from the mean of the 28 days before it.</dd>
+      <dt>Weekly snapshot</dt><dd>Traffic = GSC organic clicks by country; revenue = GA4 totalRevenue (Organic channel group); week = Thursday–Wednesday; focus keyword = cluster winner with the lowest GSC position; winner-take-all attribution per landing page; minimum 10 clicks per week; AI sources = GA4 sessions whose source matches the server-side AI assistant allowlist.</dd>
+      <dt>Partner referral traffic</dt><dd>GA4 sessions where session source = partner and session medium = pb, attributed to the landing page (the backlink target URL).</dd>
+      <dt>AI brand ranking</dt><dd>Peec AI brand prompts: visibility = share of runs naming the brand; position = average place among brands named; sentiment 0–100 as Peec AI reports it.</dd>
+      <dt>Saved presets</dt><dd>Each person's filter presets are their own; findings and actions added here are shared with everyone who can open the dashboard and only editors can add them.</dd>
+    </dl>
+  </details>
+</div>
+
+</div>
+<script src="vendor/d3.min.js"></script>
+<script src="app/runtime.js"></script>
+<script src="app/start.js"></script>
+</body>
+</html>
