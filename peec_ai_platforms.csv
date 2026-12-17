@@ -1,0 +1,8 @@
+platform,visibility_pct,prev_visibility_pct,citations,prev_citations,cited_urls,brand_mentions
+ChatGPT,31.4,28.9,412,371,38,520
+Google AI Overviews,24.8,26.1,688,702,52,0
+Google AI Mode,19.6,17.2,233,198,29,0
+Perplexity,36.2,33.0,305,276,33,388
+Gemini,17.9,18.4,141,149,21,196
+Copilot,12.3,11.1,74,63,14,95
+Claude,9.8,8.4,41,33,9,62

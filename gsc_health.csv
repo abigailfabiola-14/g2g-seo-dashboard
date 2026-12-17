@@ -1,0 +1,10 @@
+area,status,metric,value,prev_value,detail
+Page Indexing,Warning,Not indexed pages,18420,15980,"Crawled - currently not indexed up 2,140 since Nov 19"
+Crawl Stats,OK,Avg response time (ms),412,388,Host status healthy; 5xx share 0.4%
+Robots.txt,Error,Fetch issues / blocked resources,1,0,New rule blocks /offer/ static assets
+Canonical,Warning,Google chose different canonical,611,420,Mostly ?sort= variants
+Manual Actions,OK,Manual actions,0,0,No issues detected
+Security Issues,OK,Security issues,0,0,No issues detected
+Core Web Vitals,Warning,Mobile URLs 'needs improvement',4100,3650,INP on category pages
+Structured Data,Warning,Product snippets invalid items,1320,1410,Missing 'offers' field
+Sitemaps,Warning,Submitted URLs not canonical,402,360,sitemap-categories.xml

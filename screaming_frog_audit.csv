@@ -1,0 +1,25 @@
+crawl_date,category,issue_name,issue_type,issue_priority,urls,pct_of_total,prev_urls
+2026-12-08,Response Codes,Internal Server Error (5xx),Issue,High,38,0.08,12
+2026-12-08,Response Codes,Internal Client Error (4xx),Issue,High,412,0.83,388
+2026-12-08,Response Codes,Internal Redirection (3xx),Warning,Low,2140,4.3,2010
+2026-12-08,Redirects,Redirect Chains,Issue,Medium,142,0.29,96
+2026-12-08,Canonicals,Canonicalised,Warning,Medium,611,1.23,420
+2026-12-08,Canonicals,Non-Indexable Canonical,Issue,High,57,0.11,61
+2026-12-08,Directives,Noindex,Warning,Low,6820,13.71,6750
+2026-12-08,Indexability,Non-Indexable URLs,Warning,Medium,7095,14.26,7020
+2026-12-08,Page Titles,Duplicate,Opportunity,Medium,286,0.57,301
+2026-12-08,Page Titles,Over 60 Characters,Opportunity,Low,1840,3.7,1910
+2026-12-08,Meta Description,Missing,Opportunity,Low,174,0.35,520
+2026-12-08,Meta Description,Duplicate,Opportunity,Low,930,1.87,955
+2026-12-08,H1,Multiple,Warning,Low,64,0.13,240
+2026-12-08,H1,Missing,Issue,Medium,31,0.06,28
+2026-12-08,Content,Low Content Pages,Opportunity,Medium,22,0.04,9
+2026-12-08,Internal Linking,Orphan URLs,Issue,Medium,95,0.19,71
+2026-12-08,Internal Linking,Pages with High Crawl Depth,Opportunity,Low,1320,2.65,1288
+2026-12-08,URL,Parameters,Warning,Low,3410,6.85,3380
+2026-12-08,URL,Uppercase,Warning,Low,48,0.1,48
+2026-12-08,Images,Missing Alt Text,Opportunity,Low,1530,3.08,1560
+2026-12-08,Images,Over 100 KB,Opportunity,Low,820,1.65,860
+2026-12-08,Structured Data,Validation Errors,Issue,Medium,1320,2.65,1410
+2026-12-08,Security,Mixed Content,Issue,High,6,0.01,6
+2026-12-08,Robots.txt,Blocked Resources,Issue,High,214,0.43,0

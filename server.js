@@ -1,0 +1,145 @@
+// G2G SEO dashboard server: serves the static dashboard and a small JSON store for
+// saved filter presets (per browser) and shared findings / actions. No dependencies.
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = parseInt(process.env.PORT || '3000', 10);
+const HOST = process.env.HOST || '0.0.0.0';
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const STORAGE_DIR = process.env.STORAGE_DIR || path.join(__dirname, 'storage');
+const STORE_FILE = path.join(STORAGE_DIR, 'store.json');
+const AUTH_USER = process.env.BASIC_AUTH_USER || '';
+const AUTH_PASS = process.env.BASIC_AUTH_PASSWORD || '';
+const READ_ONLY = /^(1|true|yes)$/i.test(process.env.READ_ONLY || '');
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.csv': 'text/csv; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'",
+};
+
+// ---------- store
+fs.mkdirSync(STORAGE_DIR, { recursive: true });
+let store = {};
+try { store = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8')); } catch (e) { store = {}; }
+let writing = Promise.resolve();
+function persist() {
+  const snapshot = JSON.stringify(store, null, 1);
+  writing = writing.then(() => new Promise((res) => {
+    const tmp = STORE_FILE + '.' + process.pid + '.tmp';
+    fs.writeFile(tmp, snapshot, (err) => {
+      if (err) { console.error('store write failed', err); return res(); }
+      fs.rename(tmp, STORE_FILE, (err2) => { if (err2) console.error('store rename failed', err2); res(); });
+    });
+  }));
+  return writing;
+}
+const SEG = /^[A-Za-z0-9_.~:@+-]{1,128}$/;
+// Allowed collections: each browser's presets, and the shared findings / actions.
+const COLLECTIONS = [/^data\/users\/[A-Za-z0-9_-]{1,64}\/seo\/presets$/, /^data\/team\/seo_findings$/, /^data\/team\/seo_actions$/];
+function splitPath(p, wantDoc) {
+  if (typeof p !== 'string') return null;
+  const parts = p.split('/');
+  if (!parts.every((s) => SEG.test(s))) return null;
+  const col = wantDoc ? parts.slice(0, -1).join('/') : parts.join('/');
+  if (!COLLECTIONS.some((re) => re.test(col))) return null;
+  return { col, doc: wantDoc ? parts[parts.length - 1] : null };
+}
+function clean(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(d)) {
+    if (!/^[A-Za-z0-9_]{1,64}$/.test(k)) continue;
+    if (v === null || typeof v === 'number' || typeof v === 'boolean') out[k] = v;
+    else if (typeof v === 'string') out[k] = v.slice(0, 5000);
+  }
+  return out;
+}
+
+// ---------- helpers
+function send(res, code, body, headers = {}) {
+  res.writeHead(code, { ...SECURITY_HEADERS, ...headers });
+  res.end(body);
+}
+function json(res, code, obj) { send(res, code, JSON.stringify(obj), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); }
+function authorized(req) {
+  if (!AUTH_USER || !AUTH_PASS) return true;
+  const h = req.headers.authorization || '';
+  if (!h.startsWith('Basic ')) return false;
+  const [u, ...rest] = Buffer.from(h.slice(6), 'base64').toString().split(':');
+  const p = rest.join(':');
+  const eq = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+  return eq(u, AUTH_USER) && eq(p, AUTH_PASS);
+}
+function readBody(req, limit = 65536) {
+  return new Promise((res, rej) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { rej(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => res(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', rej);
+  });
+}
+
+async function handleStore(req, res, url) {
+  if (req.method === 'GET') {
+    const sp = splitPath(url.searchParams.get('path'), false);
+    if (!sp) return json(res, 400, { error: 'bad path' });
+    const coll = store[sp.col] || {};
+    return json(res, 200, { rows: Object.entries(coll).map(([id, d]) => ({ id, ...d })) });
+  }
+  if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
+  if (READ_ONLY) return json(res, 403, { error: 'read only' });
+  let body;
+  try { body = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { error: 'bad body' }); }
+  const { op } = body;
+  if (op === 'add') {
+    const sp = splitPath(body.path, false); const d = clean(body.data);
+    if (!sp || !d) return json(res, 400, { error: 'bad request' });
+    const id = crypto.randomBytes(8).toString('hex');
+    (store[sp.col] = store[sp.col] || {})[id] = d;
+    await persist(); return json(res, 200, { id });
+  }
+  const sp = splitPath(body.path, true);
+  if (!sp) return json(res, 400, { error: 'bad path' });
+  const coll = (store[sp.col] = store[sp.col] || {});
+  if (op === 'set') { const d = clean(body.data); if (!d) return json(res, 400, { error: 'bad data' }); coll[sp.doc] = d; }
+  else if (op === 'update') { const d = clean(body.data); if (!d) return json(res, 400, { error: 'bad data' }); if (!coll[sp.doc]) return json(res, 404, { error: 'not found' }); coll[sp.doc] = { ...coll[sp.doc], ...d }; }
+  else if (op === 'delete') { delete coll[sp.doc]; }
+  else return json(res, 400, { error: 'bad op' });
+  await persist(); return json(res, 200, { ok: true });
+}
+
+function serveStatic(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
+  let rel = decodeURIComponent(url.pathname);
+  if (rel.endsWith('/')) rel += 'index.html';
+  const file = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) return send(res, 403, 'Forbidden');
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
+    const ext = path.extname(file).toLowerCase();
+    const cache = ext === '.html' || rel.startsWith('/data/') ? 'no-cache' : 'public, max-age=3600';
+    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': cache });
+    if (req.method === 'HEAD') return res.end();
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/healthz') return send(res, 200, 'ok', { 'Content-Type': 'text/plain' });
+  if (!authorized(req)) return send(res, 401, 'Authentication required', { 'WWW-Authenticate': 'Basic realm="G2G SEO Dashboard", charset="UTF-8"', 'Content-Type': 'text/plain' });
+  try {
+    if (url.pathname === '/api/store') return await handleStore(req, res, url);
+    return serveStatic(req, res, url);
+  } catch (e) {
+    console.error(e); return json(res, 500, { error: 'server error' });
+  }
+});
+server.listen(PORT, HOST, () => console.log(`G2G SEO dashboard on http://${HOST}:${PORT}` + (AUTH_USER ? ' (basic auth on)' : ' (no auth: set BASIC_AUTH_USER and BASIC_AUTH_PASSWORD)')));
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { server.close(); writing.then(() => process.exit(0)); });

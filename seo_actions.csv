@@ -1,0 +1,8 @@
+action_id,finding_id,action,category,landing_page,owner,implementation_date,follow_up_date,status,outcome
+A-01,F-04,Remove robots.txt rule blocking /offer/ assets,Technical,/categories/valorant-accounts,Platform,2026-12-10,2026-12-24,In Progress,
+A-02,F-01,Fix 5xx on offer pages and re-request indexing,Technical,/categories/valorant-accounts,Platform,,2026-12-30,Not Started,
+A-03,F-03,Add buyer-protection & account-safety FAQ section,AI Visibility,/categories/valorant-accounts,Content,2026-12-12,2027-01-09,In Progress,
+A-04,F-02,Point canonicals of ?sort= variants to parent URL,Technical,/categories/osrs-gold,SEO,2026-12-04,2026-12-18,Completed,Canonical issue count down 611 → 404 in GSC (partial)
+A-05,F-06,Reclaim lost links from top 10 publishers,Off-page,Site-wide,Outreach,2026-12-06,2027-01-06,In Progress,
+A-06,F-05,Test price-sorted default and trust badges,On-page,/categories/steam-gift-cards,CRO / SEO,,2027-01-15,Not Started,
+A-07,F-07,Add internal links from Diablo 4 news to items page,On-page,/categories/diablo-4-items,Content,2026-11-20,2026-12-04,Completed,'diablo 4 gold' improved ~3.5 positions; clicks +60% vs previous period

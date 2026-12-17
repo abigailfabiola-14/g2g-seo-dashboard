@@ -1,0 +1,9 @@
+{
+  "name": "g2g-seo-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "G2G SEO & AI Search Intelligence Dashboard (standalone, for Coolify)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" }
+}

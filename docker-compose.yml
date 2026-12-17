@@ -1,0 +1,19 @@
+services:
+  dashboard:
+    build: .
+    environment:
+      - PORT=3000
+      - BASIC_AUTH_USER=${BASIC_AUTH_USER}
+      - BASIC_AUTH_PASSWORD=${BASIC_AUTH_PASSWORD}
+      - READ_ONLY=${READ_ONLY:-false}
+    volumes:
+      - dashboard-storage:/app/storage
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  dashboard-storage:
