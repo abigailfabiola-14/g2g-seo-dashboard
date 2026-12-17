@@ -29,6 +29,8 @@
     --cds-text-secondary: #a3a19a; --cds-surface-popover: #2d2c2a; --cds-border: #45433f; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5);
   }
 }
+/* The page shows one tab at a time with the hidden attribute; keep it stronger than any display rule. */
+[hidden]{display:none !important}
 html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(--font-anthropic-sans);font-size:var(--cds-font-size-body);line-height:1.45}
 #dash-root{max-width:1440px;margin:0 auto;padding:24px clamp(12px,3vw,32px) 48px}
 #dash-root a{color:inherit}
