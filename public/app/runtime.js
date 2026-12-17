@@ -18,10 +18,13 @@
     return id;
   }
 
+  // csvParseRows (not csvParse) so no code is generated at runtime: the page's Content-Security-Policy forbids eval.
   function parseCSV(text) {
-    const rows = d3.csvParse(text);
-    const columns = rows.columns;
-    const data = rows.map((r) => { const o = {}; for (const k of columns) o[k] = r[k] === '' ? null : r[k]; return o; });
+    const rows = d3.csvParseRows(text.replace(/^\uFEFF/, ''));
+    const columns = rows.shift() || [];
+    const data = rows.filter((r) => r.length > 1 || (r[0] || '') !== '').map((r) => {
+      const o = {}; columns.forEach((k, i) => { const v = r[i]; o[k] = v === '' || v == null ? null : v; }); return o;
+    });
     return { data, columns };
   }
 
