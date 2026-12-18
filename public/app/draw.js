@@ -189,7 +189,9 @@ window.addEventListener('afterprint', () => {
 });
 
 // ---------- Period bar
-const PDEF = { start: '2026-11-18', end: '2026-12-15', cmp: 'prev' };
+const PDEF = { start: SEO.addDays(SEO.DATA_END, -27), end: SEO.DATA_END, cmp: 'prev' };
+// On the standalone site the data's range is known only when the page loads, so the date fields take it then.
+if (window.__dataRange) document.querySelectorAll('#p-start, #p-end').forEach((i) => { i.min = SEO.DATA_START; i.max = SEO.DATA_END; });
 function syncPeriod() {
   const p = dash.params();
   const s = document.getElementById('p-start'), e = document.getElementById('p-end'), c = document.getElementById('p-cmp');

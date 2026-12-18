@@ -120,16 +120,38 @@
   window.claude = { use: async (name) => (name === 'db' ? db : name === 'user' ? { id: async () => userId() } : {}) };
 
   // Boot: read config, then let the page scripts (already registered) draw.
-  window.__dashBoot = fetch('data/datasets.json', { cache: 'no-cache' }).then((r) => r.json()).then((cfg) => {
+  const addDays = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const SOURCE_NAMES = { gsc: 'GSC', ga4: 'GA4' };
+  // _sync.json says which sources are live and what dates the data covers (sample copy until the first sync).
+  function showSync(st) {
+    const live = Object.entries((st && st.sources) || {}).filter(([, v]) => v.status === 'ok' || v.end);
+    const failed = Object.entries((st && st.sources) || {}).filter(([, v]) => v.status === 'error');
+    const el = document.querySelector('#dash-root .g-note');
+    if (!el || !live.length) return;
+    const when = st.updated_at ? new Date(st.updated_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+    let t = 'Live data: ' + live.map(([k]) => SOURCE_NAMES[k] || k).join(', ') + ' (data to ' + st.data_end + (when ? ', synced ' + when : '') + '). ';
+    t += 'DataForSEO, SEMrush, Peec AI, Screaming Frog, the action tracker seeds and the weekly snapshot are still sample data.';
+    if (failed.length) t += ' Last sync failed for ' + failed.map(([k]) => SOURCE_NAMES[k] || k).join(', ') + '.';
+    el.textContent = t;
+  }
+  window.__dashBoot = Promise.all([
+    fetch('data/datasets.json', { cache: 'no-cache' }).then((r) => r.json()),
+    fetch('data/_sync.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ]).then(([cfg, st]) => {
     CFG.datasets = cfg.datasets; CFG.params = cfg.params || {};
+    if (st && st.data_end) window.__dataRange = { start: st.data_start, end: st.data_end };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { saved = {}; }
+    delete saved.start; delete saved.end; // the period always opens on the latest 28 days of data
     params = { ...CFG.params, ...saved };
+    if (window.__dataRange) { params.end = window.__dataRange.end; params.start = addDays(window.__dataRange.end, -27); }
+    window.__syncStatus = st;
   });
   // Page scripts load only after the config is in, so their first read of the filters sees the defaults.
   function addScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.body.appendChild(s); }); }
   window.__dashStart = function (scripts) {
     window.__dashBoot.then(async () => {
+      if (window.__syncStatus) showSync(window.__syncStatus);
       for (const src of scripts) await addScript(src);
       ready = true;
       drawAll();

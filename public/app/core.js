@@ -4,7 +4,9 @@ window.SEO = (function () {
   const t = (s) => Date.parse(s + 'T00:00:00Z');
   const addDays = (s, n) => new Date(t(s) + n * DAY).toISOString().slice(0, 10);
   const diffDays = (a, b) => Math.round((t(b) - t(a)) / DAY);
-  const DATA_START = '2025-09-01', DATA_END = '2026-12-15';
+  // The data's date range. The standalone site sets window.__dataRange from its synced data; otherwise the sample range.
+  const RANGE = (typeof window !== 'undefined' && window.__dataRange) || {};
+  const DATA_START = RANGE.start || '2025-09-01', DATA_END = RANGE.end || '2026-12-15';
 
   // Same day one calendar month earlier (clamped to the month's last day).
   function addMonths(s, n) {
@@ -15,7 +17,7 @@ window.SEO = (function () {
   // Comparison: prev = the same number of days just before; mom = same dates one month earlier; yoy = 364 days earlier (weekdays align).
   function period(p) {
     p = p || {};
-    const s = p.start || '2026-11-18', e = p.end || DATA_END;
+    const e = p.end || DATA_END, s = p.start || addDays(e, -27);
     const L = diffDays(s, e) + 1;
     const cmp = p.cmp === 'yoy' ? 'yoy' : p.cmp === 'mom' ? 'mom' : 'prev';
     if (cmp === 'mom') { const ps = addMonths(s, -1), pe = addMonths(e, -1); return { s, e, ps, pe, L, off: diffDays(ps, s), cmp }; }
@@ -69,8 +71,9 @@ window.SEO = (function () {
       const k = x.query + '\u0001' + x.landing_page;
       let a = m.get(k);
       if (!a) { a = { query: x.query, landing_page: x.landing_page, ci: 0, cc: 0, cpw: 0, pi: 0, pc: 0, ppw: 0 }; m.set(k, a); }
-      if (w === 'c') { a.ci += x.impressions; a.cc += x.clicks; a.cpw += x.position * Math.max(1, x.impressions); a.cw = (a.cw || 0) + Math.max(1, x.impressions); }
-      else { a.pi += x.impressions; a.pc += x.clicks; a.ppw += x.position * Math.max(1, x.impressions); a.pw = (a.pw || 0) + Math.max(1, x.impressions); }
+      const hasPos = x.position != null && x.impressions > 0; // a day with no impressions has no position
+      if (w === 'c') { a.ci += x.impressions; a.cc += x.clicks; if (hasPos) { a.cpw += x.position * x.impressions; a.cw = (a.cw || 0) + x.impressions; } }
+      else { a.pi += x.impressions; a.pc += x.clicks; if (hasPos) { a.ppw += x.position * x.impressions; a.pw = (a.pw || 0) + x.impressions; } }
     }
     for (const a of m.values()) {
       a.pos = a.cw ? r1(a.cpw / a.cw) : null;
@@ -86,7 +89,7 @@ window.SEO = (function () {
       if (d >= P.s && d <= P.e) w = 'c'; else if (d >= P.ps && d <= P.pe) w = 'p'; else continue;
       let a = m.get(x.landing_page); if (!a) { a = { c: 0, p: 0, ci: 0, pi: 0, cpw: 0, ppw: 0, cw: 0, pw: 0 }; m.set(x.landing_page, a); }
       a[w] += x.clicks;
-      if (x.impressions != null) { const iw = Math.max(1, x.impressions); a[w + 'i'] += x.impressions; if (x.position != null) { a[w + 'pw'] += x.position * iw; a[w + 'w'] += iw; } }
+      if (x.impressions != null) { a[w + 'i'] += x.impressions; if (x.position != null && x.impressions > 0) { a[w + 'pw'] += x.position * x.impressions; a[w + 'w'] += x.impressions; } }
     }
     for (const a of m.values()) { a.pos = a.cw ? r1(a.cpw / a.cw) : null; a.ppos = a.pw ? r1(a.ppw / a.pw) : null; a.mov = a.pos != null && a.ppos != null ? r1(a.ppos - a.pos) : null; }
     return m;
