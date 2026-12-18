@@ -6,14 +6,23 @@ window.SEO = (function () {
   const diffDays = (a, b) => Math.round((t(b) - t(a)) / DAY);
   const DATA_START = '2025-09-01', DATA_END = '2026-12-15';
 
+  // Same day one calendar month earlier (clamped to the month's last day).
+  function addMonths(s, n) {
+    const d = new Date(t(s)); const y = d.getUTCFullYear(), m = d.getUTCMonth() + n, day = d.getUTCDate();
+    const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m, Math.min(day, last))).toISOString().slice(0, 10);
+  }
+  // Comparison: prev = the same number of days just before; mom = same dates one month earlier; yoy = 364 days earlier (weekdays align).
   function period(p) {
     p = p || {};
     const s = p.start || '2026-11-18', e = p.end || DATA_END;
     const L = diffDays(s, e) + 1;
-    const cmp = p.cmp === 'yoy' ? 'yoy' : 'prev';
+    const cmp = p.cmp === 'yoy' ? 'yoy' : p.cmp === 'mom' ? 'mom' : 'prev';
+    if (cmp === 'mom') { const ps = addMonths(s, -1), pe = addMonths(e, -1); return { s, e, ps, pe, L, off: diffDays(ps, s), cmp }; }
     const off = cmp === 'yoy' ? 364 : L;
     return { s, e, ps: addDays(s, -off), pe: addDays(e, -off), L, off, cmp };
   }
+  const CMP_NAME = { prev: 'Prev. period', mom: 'MoM', yoy: 'YoY' };
 
   function test(v, q, mode) {
     if (q == null || q === '') return true;
@@ -80,6 +89,20 @@ window.SEO = (function () {
       if (x.impressions != null) { const iw = Math.max(1, x.impressions); a[w + 'i'] += x.impressions; if (x.position != null) { a[w + 'pw'] += x.position * iw; a[w + 'w'] += iw; } }
     }
     for (const a of m.values()) { a.pos = a.cw ? r1(a.cpw / a.cw) : null; a.ppos = a.pw ? r1(a.ppw / a.pw) : null; a.mov = a.pos != null && a.ppos != null ? r1(a.ppos - a.pos) : null; }
+    return m;
+  }
+  // DataForSEO daily ranks averaged per keyword + ranked URL over the current and comparison periods.
+  function aggRanks(rows, P) {
+    const m = new Map();
+    for (const x of rows) {
+      if (x.rank == null) continue;
+      const d = x.date; let w;
+      if (d >= P.s && d <= P.e) w = 'c'; else if (d >= P.ps && d <= P.pe) w = 'p'; else continue;
+      const k = x.keyword + '\u0001' + x.landing_page;
+      let a = m.get(k); if (!a) { a = { keyword: x.keyword, landing_page: x.landing_page, cs: 0, cn: 0, ps: 0, pn: 0 }; m.set(k, a); }
+      a[w + 's'] += x.rank; a[w + 'n']++;
+    }
+    for (const a of m.values()) { a.pos = a.cn ? r1(a.cs / a.cn) : null; a.ppos = a.pn ? r1(a.ps / a.pn) : null; a.mov = a.pos != null && a.ppos != null ? r1(a.ppos - a.pos) : null; }
     return m;
   }
   function aggRevenue(rows, P) {
@@ -156,7 +179,7 @@ window.SEO = (function () {
   const sevRank = { Critical: 0, High: 1, Medium: 2, Low: 3 };
   const enc = (s) => String(s).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D').replace(/,/g, '%2C');
 
-  return { DAY, DATA_START, DATA_END, addDays, diffDays, period, test, filt, normalize, pct, r1, r2, aggPairs, aggPages, aggRevenue, dailySeries, fmt, short, tone, sevRank, enc, state: { sort: {}, expanded: new Set(), ovMetric: 'clicks', planGroup: 'Not Ranked' } };
+  return { DAY, DATA_START, DATA_END, addDays, addMonths, diffDays, period, CMP_NAME, aggRanks, test, filt, normalize, pct, r1, r2, aggPairs, aggPages, aggRevenue, dailySeries, fmt, short, tone, sevRank, enc, state: { sort: {}, expanded: new Set(), ovMetric: 'clicks', planGroup: 'Not Ranked' } };
 })();
 
 // ---- Loaders: the three large GSC / GA4 files are stored one array per series; these expand them to one row per day.
@@ -192,5 +215,18 @@ dash.loader('ga4_partner_referrals_daily', {
     const d0 = Date.parse(answer.start + 'T00:00:00Z'); const data = [];
     for (const s of answer.series) for (let i = 0; i < answer.days; i++) data.push({ date: new Date(d0 + i * 864e5).toISOString().slice(0, 10), landing_page: s.landing_page, sessions: s.sessions[i] });
     return { data, columns: ['date', 'landing_page', 'sessions'], meta: (answer.meta || []).concat(answer.filter ? [{ label: 'GA4 filter', value: answer.filter }] : []) };
+  }
+});
+dash.loader('dataforseo_rank_daily', {
+  description: 'Expands the file (one daily rank_group array per keyword + ranked URL, starting at "start") into one row per day; landing_page is the ranked URL without its domain.',
+  fn: ({ answer }) => {
+    const d0 = Date.parse(answer.start + 'T00:00:00Z'); const data = [];
+    const dates = []; for (let i = 0; i < answer.days; i++) dates.push(new Date(d0 + i * 864e5).toISOString().slice(0, 10));
+    for (const s of answer.series) {
+      const path = String(s.ranked_url).replace(/^https?:\/\/[^/]+/, '') || '/';
+      for (let i = 0; i < answer.days; i++) data.push({ date: dates[i], keyword: s.keyword, landing_page: path, ranked_url: s.ranked_url, rank: s.rank_group[i] });
+    }
+    const meta = (answer.meta || []).concat([{ label: 'Search engine', value: [answer.search_engine, answer.location, answer.language, answer.device].filter(Boolean).join(' · ') }]);
+    return { data, columns: ['date', 'keyword', 'landing_page', 'ranked_url', 'rank'], meta };
   }
 });
