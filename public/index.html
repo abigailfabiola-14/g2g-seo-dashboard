@@ -124,8 +124,9 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 .g-defs dd{margin:0}
 .g-matrix td.g-cell{text-align:center;min-width:72px}
 .g-matrix tr.g-me td:first-child{font-weight:var(--cds-font-weight-medium)}
+.g-t td .g-in,.g-t td .dash-select{font-size:var(--cds-font-size-caption);padding:3px 6px;width:100%;min-width:90px;box-sizing:border-box}
 .g-row-hl td{background:color-mix(in srgb,var(--color-warn) 9%,transparent)}
-@media print{.g-tabs,.g-bar .g-btn,.g-filters{display:none}.g-sec{break-before:page}}
+@media print{.g-tabs,.g-bar .g-btn,.g-filters,#wk-pdf{display:none}.g-sec{break-before:page}.g-wrap.g-print-weekly>*:not(header):not(#weekly){display:none!important}.g-wrap.g-print-weekly #weekly{break-before:auto}.g-card{break-inside:avoid}}
 </style>
 
 <div class="g-wrap">
@@ -138,14 +139,14 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
   <form class="g-bar" id="period-bar" aria-label="Reporting period">
     <label class="g-field">Start date<input class="g-in" type="date" id="p-start" min="2025-09-01" max="2026-12-15"></label>
     <label class="g-field">End date<input class="g-in" type="date" id="p-end" min="2025-09-01" max="2026-12-15"></label>
-    <label class="g-field">Compare to<select class="dash-select" id="p-cmp"><option value="prev">Previous period</option><option value="yoy">Same period last year</option></select></label>
+    <label class="g-field">Compare to<select class="dash-select" id="p-cmp"><option value="prev">Previous period</option><option value="mom">Month over month (MoM)</option><option value="yoy">Year over year (YoY)</option></select></label>
     <div class="g-btn-row">
       <button type="button" class="g-btn" data-days="7">Last 7 days</button>
       <button type="button" class="g-btn" data-days="28">Last 28 days</button>
       <button type="button" class="g-btn" data-days="90">Last 90 days</button>
       <button type="submit" class="g-btn g-on">Apply period</button>
     </div>
-    <p class="g-msg" id="p-msg" hidden>Pick a start date on or before the end date. Same-period-last-year needs dates from 2026-08-31 onward.</p>
+    <p class="g-msg" id="p-msg" hidden>Pick a start date on or before the end date. The comparison period must start on or after 2025-09-01.</p>
   </form>
 
   <nav class="g-tabs" role="tablist" aria-label="Dashboard sections">
@@ -189,10 +190,10 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 
     <div class="g-card" id="ov-perf" data-embeddable>
       <div class="g-card-head">
-        <div><h3 class="g-h3">Organic Search Performance</h3><p class="g-purpose">Daily, current period against the comparison period. Red dots mark days more than 2.5 standard deviations from the trailing 28-day mean.</p></div>
+        <div><h3 class="g-h3">Organic Search Performance</h3><p class="g-purpose">Daily, current period against the comparison period. Clicks from GSC, revenue from GA4, average position = mean DataForSEO rank of tracked keywords. Red dots mark days more than 2.5 standard deviations from the trailing 28-day mean.</p></div>
         <div class="g-btn-row" id="ov-metric" role="group" aria-label="Metric">
           <button type="button" class="g-btn g-on" data-metric="clicks">No. of Clicks</button>
-          <button type="button" class="g-btn" data-metric="position">Average Position</button>
+          <button type="button" class="g-btn" data-metric="position">Avg. Position (DataForSEO)</button>
           <button type="button" class="g-btn" data-metric="revenue">Revenue</button>
         </div>
       </div>
@@ -219,7 +220,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 
   <!-- 2 KEYPAGES -->
   <section class="g-sec" id="keypages" role="tabpanel" hidden>
-    <div><h2 class="g-h2">Keypages</h2><p class="g-purpose">GSC performance of priority landing pages. Click a row to see the Main Keywords assigned to that exact URL. Movement = comparison position − current position, so positive means improved.</p></div>
+    <div><h2 class="g-h2">Keypages</h2><p class="g-purpose">GSC performance of priority landing pages. Click a row to see the Main Keywords assigned to that exact URL. Movement = comparison position − current position, so positive means improved. Choose Previous period, MoM or YoY in the comparison box at the top.</p></div>
     <div class="g-card" id="kp-filters">
       <div class="g-filters" data-filter="kp">
         <label class="g-field">URL<input class="g-in" data-p="kp_q" placeholder="e.g. accounts or ^/categories/(wow|osrs)"></label>
@@ -244,8 +245,9 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     </div>
     <div class="g-card" id="kp-table-card" data-embeddable>
       <h3 class="g-h3">Landing page performance</h3>
+      <p class="g-purpose">Comparison: <span data-draw="cmp-desc">—</span>. Average position is the mean DataForSEO rank of each URL’s Main Keywords.</p>
       <div class="g-tw"><table class="g-t" data-source="keypages_table" data-row-key="landing_page" data-table="kp-table">
-        <thead><tr><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Comparison</th><th class="n" data-field="change_pct" data-sort="change_pct">Δ</th><th class="n" data-field="impressions" data-sort="impressions">Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Comparison</th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ</th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="prev_position" data-sort="prev_position">Comparison</th><th class="n" data-field="movement" data-sort="movement">Movement</th><th class="n" data-field="main_keywords" data-sort="main_keywords">Main Keywords</th><th data-field="status" data-sort="status">Status</th></tr></thead>
+        <thead><tr><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Clicks · <span data-draw="cmp-short">—</span></th><th class="n" data-field="change_pct" data-sort="change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions" data-sort="impressions">Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Impr. · <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position (DataForSEO)</th><th class="n" data-field="prev_position" data-sort="prev_position">Position · <span data-draw="cmp-short">—</span></th><th class="n" data-field="movement" data-sort="movement">Movement <span data-draw="cmp-short">—</span></th><th class="n" data-field="main_keywords" data-sort="main_keywords">Main Keywords</th><th data-field="status" data-sort="status">Status</th></tr></thead>
         <tbody data-draw="kp-table"></tbody>
       </table></div>
     </div>
@@ -253,7 +255,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 
   <!-- 3 KEYWORD RANKINGS -->
   <section class="g-sec" id="keywords" role="tabpanel" hidden>
-    <div><h2 class="g-h2">Keyword Rankings</h2><p class="g-purpose">Exact keyword + landing page pairs from GSC. Ranking movement = previous position − current position, so positive means improved.</p></div>
+    <div><h2 class="g-h2">Keyword Rankings</h2><p class="g-purpose">Exact keyword + landing page pairs from GSC, with DataForSEO rank tracking for position. Ranking movement = comparison position − current position, so positive means improved.</p></div>
     <div class="g-card" id="kw-filters">
       <div class="g-filters" data-filter="kw">
         <label class="g-field">Keyword<input class="g-in" data-p="kw_q" placeholder="e.g. gold"></label>
@@ -263,7 +265,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
         <label class="g-field">Landing page<select class="dash-select" data-p="kw_page" data-draw="kw-page-sel" data-source="main_keyword_assignments"></select></label>
         <label class="g-field">Search volume min<input class="g-in" type="number" min="0" data-p="kw_vmin" style="width:8em"></label>
         <label class="g-field">max<input class="g-in" type="number" min="0" data-p="kw_vmax" style="width:8em"></label>
-        <label class="g-field">Position min<input class="g-in" type="number" min="0" step="0.1" data-p="kw_pmin" style="width:6em"></label>
+        <label class="g-field">DataForSEO position min<input class="g-in" type="number" min="0" step="0.1" data-p="kw_pmin" style="width:6em"></label>
         <label class="g-field">max<input class="g-in" type="number" min="0" step="0.1" data-p="kw_pmax" style="width:6em"></label>
         <button type="button" class="g-btn" data-clear="kw">Clear</button>
       </div>
@@ -276,15 +278,16 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
       </div>
     </div>
     <div class="g-card" id="kw-perf" data-embeddable>
-      <h3 class="g-h3">Daily average position · <span data-draw="kw-chart-label">—</span></h3>
+      <h3 class="g-h3">Daily DataForSEO rank · <span data-draw="kw-chart-label">—</span></h3>
       <p class="g-purpose">Click a row below to chart that keyword–URL pair. Higher on the chart is a better ranking.</p>
       <div class="g-legend"><span><i class="g-sw" data-draw="sw0"></i>Current period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--cds-chart-muted)"></i>Comparison period</span></div>
       <div class="g-chart" data-draw="kw-chart" data-source="keyword_daily"></div>
     </div>
     <div class="g-card" id="kw-table-card" data-embeddable>
       <h3 class="g-h3">Keyword performance</h3>
+      <p class="g-purpose">Comparison: <span data-draw="cmp-desc">—</span>. Position is the DataForSEO rank (Google US, desktop) for that keyword on that exact URL; pairs DataForSEO doesn’t track show “Not tracked”.</p>
       <div class="g-tw"><table class="g-t" data-source="keyword_table" data-row-key="query,landing_page" data-table="kw-table">
-        <thead><tr><th data-field="query" data-sort="query">Exact Keyword</th><th data-field="landing_page" data-sort="landing_page">Exact URL</th><th class="n" data-field="search_volume" data-sort="search_volume">Search Volume</th><th class="n" data-field="impressions" data-sort="impressions">GSC Impressions</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="movement" data-sort="movement">Movement</th><th data-field="status" data-sort="status">Status</th></tr></thead>
+        <thead><tr><th data-field="query" data-sort="query">Exact Keyword</th><th data-field="landing_page" data-sort="landing_page">Exact URL</th><th class="n" data-field="search_volume" data-sort="search_volume">Search Volume</th><th class="n" data-field="impressions" data-sort="impressions">GSC Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Impr. · <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Clicks · <span data-draw="cmp-short">—</span></th><th class="n" data-field="clicks_change_pct" data-sort="clicks_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position (DataForSEO)</th><th class="n" data-field="prev_position" data-sort="prev_position">Position · <span data-draw="cmp-short">—</span></th><th class="n" data-field="movement" data-sort="movement">Movement <span data-draw="cmp-short">—</span></th><th data-field="status" data-sort="status">Status</th></tr></thead>
         <tbody data-draw="kw-table"></tbody>
       </table></div>
     </div>
@@ -325,8 +328,9 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     </div>
     <div class="g-card" id="rv-table-card" data-embeddable>
       <h3 class="g-h3">Revenue by parent landing page</h3>
+      <p class="g-purpose">Comparison: <span data-draw="cmp-desc">—</span>.</p>
       <div class="g-tw"><table class="g-t" data-source="revenue_table" data-row-key="landing_page" data-table="rv-table">
-        <thead><tr><th data-field="landing_page" data-sort="landing_page">Parent Landing Page</th><th class="n" data-field="revenue" data-sort="revenue">Organic Revenue</th><th class="n" data-field="prev_revenue" data-sort="prev_revenue">Comparison</th><th class="n" data-field="change_pct" data-sort="change_pct">Change</th><th class="n" data-field="variants" data-sort="variants">URL variants</th><th data-field="trend" data-sort="trend">Trend</th></tr></thead>
+        <thead><tr><th data-field="landing_page" data-sort="landing_page">Parent Landing Page</th><th class="n" data-field="revenue" data-sort="revenue">Organic Revenue</th><th class="n" data-field="prev_revenue" data-sort="prev_revenue">Revenue · <span data-draw="cmp-short">—</span></th><th class="n" data-field="change_pct" data-sort="change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="variants" data-sort="variants">URL variants</th><th data-field="trend" data-sort="trend">Trend</th></tr></thead>
         <tbody data-draw="rv-table"></tbody>
       </table></div>
     </div>
@@ -474,12 +478,32 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     </div>
     <div class="g-card" id="op-backlinks" data-embeddable>
       <div class="g-card-head"><h3 class="g-h3">Backlink monitoring</h3>
-        <label class="g-field">Status<select class="dash-select" id="bl-status"><option value="">All statuses</option><option>Live</option><option>Lost</option><option>Nofollow changed</option></select></label></div>
-      <p class="g-purpose">Referral sessions are GA4 sessions to the target URL with utm_source=partner and utm_medium=pb in the selected period, so links to the same target URL share one figure.</p>
+        <div class="g-btn-row">
+          <label class="g-field">Status<select class="dash-select" id="bl-status"><option value="">All statuses</option><option>Live</option><option>Lost</option><option>Nofollow changed</option><option>Pending</option></select></label>
+          <label class="g-field">Source<select class="dash-select" id="bl-origin"><option value="">All sources</option><option>SEMrush</option><option>SEMrush (edited)</option><option>Manual</option></select></label>
+        </div></div>
+      <p class="g-purpose">Referral sessions are GA4 sessions to the target URL with utm_source=partner and utm_medium=pb in the selected period, so links to the same target URL share one figure. Click Edit on a row to correct it; edits are saved separately and never change the SEMrush import.</p>
+      <p class="g-msg" id="bl-msg" hidden>That wasn’t saved. Only editors of this dashboard can change backlinks.</p>
       <div class="g-tw"><table class="g-t" data-source="backlink_table" data-row-key="link_id" data-table="op-backlinks">
-        <thead><tr><th data-field="referring_domain" data-sort="referring_domain">Referring domain</th><th data-field="target_url" data-sort="target_url">Target URL</th><th class="n" data-field="referral_sessions" data-sort="referral_sessions">Referral sessions (target URL)</th><th class="n" data-field="referral_change_pct" data-sort="referral_change_pct">Δ</th><th data-field="link_type" data-sort="link_type">Link type</th><th data-field="status" data-sort="status">Status</th><th data-field="acquired" data-sort="acquired">Acquired</th><th data-field="placement_url">Placement URL</th><th data-field="anchor_text">Anchor text</th><th class="n" data-field="authority_score" data-sort="authority_score">Authority Score</th><th data-field="toxicity" data-sort="toxicity">Toxicity</th></tr></thead>
+        <thead><tr><th data-field="referring_domain" data-sort="referring_domain">Referring domain</th><th data-field="target_url" data-sort="target_url">Target URL</th><th class="n" data-field="referral_sessions" data-sort="referral_sessions">Referral sessions (target URL)</th><th class="n" data-field="referral_change_pct" data-sort="referral_change_pct">Δ</th><th data-field="link_type" data-sort="link_type">Link type</th><th data-field="status" data-sort="status">Status</th><th data-field="acquired" data-sort="acquired">Acquired</th><th data-field="placement_url">Placement URL</th><th data-field="anchor_text">Anchor text</th><th class="n" data-field="authority_score" data-sort="authority_score">Authority Score</th><th data-field="toxicity" data-sort="toxicity">Toxicity</th><th data-field="notes">Notes</th><th data-field="origin" data-sort="origin">Source</th><th>Edit</th></tr></thead>
         <tbody data-draw="op-backlinks"></tbody>
       </table></div>
+      <details class="g-card" id="bl-add" style="margin-top:var(--cds-gap-sm)">
+        <summary class="g-h3" style="cursor:pointer">Add a backlink</summary>
+        <form class="g-form" id="form-backlink">
+          <label class="g-field">Referring domain<input class="g-in" name="referring_domain" required placeholder="example.com"></label>
+          <label class="g-field">Target URL<input class="g-in" name="target_url" required placeholder="/categories/…"></label>
+          <label class="g-field">Link type<select class="dash-select" name="link_type"><option>dofollow</option><option>nofollow</option><option>sponsored</option><option>ugc</option></select></label>
+          <label class="g-field">Status<select class="dash-select" name="status"><option>Live</option><option>Pending</option><option>Lost</option><option>Nofollow changed</option></select></label>
+          <label class="g-field">Acquired<input class="g-in" type="date" name="acquired"></label>
+          <label class="g-field">Authority Score<input class="g-in" type="number" min="0" max="100" name="authority_score"></label>
+          <label class="g-field">Toxicity<select class="dash-select" name="toxicity"><option>Low</option><option>Medium</option><option>High</option></select></label>
+          <label class="g-field g-wide">Placement URL<input class="g-in" name="placement_url" placeholder="https://…"></label>
+          <label class="g-field g-wide">Anchor text<input class="g-in" name="anchor_text"></label>
+          <label class="g-field g-wide">Notes<input class="g-in" name="notes"></label>
+          <div><button type="submit" class="g-btn g-on">Save backlink</button></div>
+        </form>
+      </details>
     </div>
     <div class="g-card" id="op-product-trend" data-embeddable>
       <h3 class="g-h3">Organic average position trend · top 10 products per category</h3>
@@ -607,7 +631,8 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 
   <!-- 10 WEEKLY SNAPSHOT -->
   <section class="g-sec" id="weekly" role="tabpanel" hidden>
-    <div><h2 class="g-h2">Weekly Performance Snapshot</h2><p class="g-purpose">Week <span data-draw="v" data-source="weekly_kpis" data-field="week_start" data-row="0" data-fmt="date">—</span> – <span data-draw="v" data-source="weekly_kpis" data-field="week_end" data-row="0" data-fmt="date">—</span> (Thursday–Wednesday), against the week before. Methodology follows the existing Overview SEO Weekly Snapshot.</p></div>
+    <div class="g-card-head"><div><h2 class="g-h2">Weekly Performance Snapshot</h2><p class="g-purpose">Week <span data-draw="v" data-source="weekly_kpis" data-field="week_start" data-row="0" data-fmt="date">—</span> – <span data-draw="v" data-source="weekly_kpis" data-field="week_end" data-row="0" data-fmt="date">—</span> (Thursday–Wednesday), against the week before. Methodology follows the existing Overview SEO Weekly Snapshot.</p></div>
+      <button type="button" class="g-btn g-on" id="wk-pdf" hidden>Download PDF</button></div>
     <div class="g-grid" id="wk-kpis">
       <div class="g-card" id="wk-g2g-us" data-embeddable><span class="g-kpi-l">G2G US · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=G2G US" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=G2G US" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=G2G US" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=G2G US" data-good="up" data-fmt="pct">—</span></span></div>
       <div class="g-card" id="wk-g2g-id" data-embeddable><span class="g-kpi-l">G2G ID · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=G2G ID" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=G2G ID" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=G2G ID" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=G2G ID" data-good="up" data-fmt="pct">—</span></span></div>
@@ -661,8 +686,8 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
   <details class="g-defs" id="definitions">
     <summary>Metric definitions, URL normalisation and data sources</summary>
     <dl>
-      <dt>Comparison period</dt><dd>Previous period = the same number of days immediately before the start date. Same period last year = shifted back 364 days so weekdays line up.</dd>
-      <dt>Average position</dt><dd>GSC average position, weighted by impressions when several days or pairs are combined. Lower is better.</dd>
+      <dt>Comparison period</dt><dd>Previous period = the same number of days immediately before the start date. MoM = the same dates one calendar month earlier. YoY = shifted back 364 days so weekdays line up.</dd>
+      <dt>Average position</dt><dd>Overview, Keypages and Keyword Rankings: DataForSEO rank (Google US, desktop, rank_group of the g2g.com result), averaged over the days in the period; a page’s position is the mean of its Main Keywords. Combined Performance and AI Visibility still use GSC average position, weighted by impressions. Lower is better.</dd>
       <dt>Ranking movement</dt><dd>Previous position − current position. Positive = improved.</dd>
       <dt>Keyword–URL pairs</dt><dd>Every GSC query + page combination is kept separately; the same keyword on two URLs is two records.</dd>
       <dt>Main Keywords</dt><dd>Up to five per URL, maintained manually in a separate assignment list (not in imported GSC data).</dd>
@@ -674,6 +699,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
       <dt>Weekly snapshot</dt><dd>Traffic = GSC organic clicks by country; revenue = GA4 totalRevenue (Organic channel group); week = Thursday–Wednesday; focus keyword = cluster winner with the lowest GSC position; winner-take-all attribution per landing page; minimum 10 clicks per week; AI sources = GA4 sessions whose source matches the server-side AI assistant allowlist.</dd>
       <dt>Partner referral traffic</dt><dd>GA4 sessions where session source = partner and session medium = pb, attributed to the landing page (the backlink target URL).</dd>
       <dt>AI brand ranking</dt><dd>Peec AI brand prompts: visibility = share of runs naming the brand; position = average place among brands named; sentiment 0–100 as Peec AI reports it.</dd>
+      <dt>Backlink edits</dt><dd>Corrections to SEMrush rows and backlinks added by hand are stored separately from the SEMrush import and shown with their source.</dd>
       <dt>Saved presets</dt><dd>Each person's filter presets are their own; findings and actions added here are shared with everyone who can open the dashboard and only editors can add them.</dd>
     </dl>
   </details>
