@@ -165,6 +165,18 @@
     "team_actions": {
       "kind": "store",
       "path": "data/team/seo_actions"
+    },
+    "dataforseo_rank_daily": {
+      "file": "dataforseo_rank_daily.json",
+      "format": "json"
+    },
+    "backlink_edits": {
+      "kind": "store",
+      "path": "data/team/backlink_edits"
+    },
+    "manual_backlinks": {
+      "kind": "store",
+      "path": "data/team/manual_backlinks"
     }
   }
 }
