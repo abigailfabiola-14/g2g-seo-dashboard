@@ -2,6 +2,7 @@
 // Provides the small `dash` and `claude` APIs the page code (core.js, calcs.js, draw.js) was written against,
 // so the same code runs outside Claude: datasets load from /data (see datasets.json), saved rows go to /api/store.
 (function () {
+  window.__standalone = true;
   const CFG = { datasets: {}, params: {} };
   const loaders = {}, calcs = {}, draws = {};
   const cache = {};       // dataset id -> {status, data, columns, message}
