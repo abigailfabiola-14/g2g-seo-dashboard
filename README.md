@@ -45,40 +45,48 @@ docker compose up --build
 
 ## Connecting live data: GSC and GA4
 
-The `sync/` scripts pull Google Search Console and GA4 data into `/app/storage/data`. The dashboard reads those files in place of the sample files of the same name. Nothing needs installing: the scripts use Node only.
+The `sync/` scripts pull Google Search Console and GA4 data into `/app/storage/data`, signed in as a real Google account (set up once at `/setup/google`). The dashboard reads those files in place of the sample files of the same name. Nothing needs installing: the scripts use Node only.
 
-### 1. Google Cloud (once)
-1. In Google Cloud Console, create a project (or use an existing one).
+### 1. Google Cloud: create an OAuth client (once)
+1. In Google Cloud Console, open your project (e.g. `hydron-g2g-seo-dashboard-gsc`).
 2. **APIs & Services → Library**: enable **Google Search Console API** and **Google Analytics Data API**.
-3. **IAM & Admin → Service Accounts → Create service account** (no roles needed). Open it → **Keys → Add key → JSON**. A `.json` file downloads.
-4. Copy the service account's email (`…@….iam.gserviceaccount.com`).
+3. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding / Audience): app name e.g. "G2G SEO Dashboard", your email as support and developer contact.
+   - **User type / Audience: Internal** if the project belongs to your company's Google Workspace organisation (best: no expiry, no warnings).
+   - If only **External** is possible: after setup, set **Publishing status → In production**. Left in "Testing", Google ends the sign-in after 7 days and the sync stops. Users then see an "unverified app" notice once; click **Advanced → Go to … (unsafe)** to continue.
+4. **APIs & Services → Credentials → + Create credentials → OAuth client ID** → type **Web application**.
+   - **Authorized redirect URIs**: `https://<your-dashboard-domain>/setup/google/callback`
+   - Create, then copy the **Client ID** and **Client secret**.
 
-### 2. Give the service account access
-- **GSC**: Search Console → your property → **Settings → Users and permissions → Add user** → the service account email, permission **Restricted**.
-- **GA4**: Admin → **Property access management** → **+ → Add users** → the service account email, role **Viewer**. Note the **Property ID** (Admin → Property details).
-
-### 3. Coolify environment variables
+### 2. Coolify environment variables
 | Variable | Value |
 |---|---|
-| `GOOGLE_SERVICE_ACCOUNT_JSON_BASE64` | The JSON key, base64-encoded on one line. Mac/Linux: `base64 -i key.json \| tr -d '\n'` · Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("key.json"))` |
-| `GSC_SITE_URL` | `sc-domain:g2g.com` for a Domain property, or `https://www.g2g.com/` for a URL-prefix property (exactly as shown in GSC) |
+| `GOOGLE_OAUTH_CLIENT_ID` | From step 1.4 |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | From step 1.4 (mark as secret) |
+| `GOOGLE_SETUP_KEY` | Any long random password you choose; it protects the setup page |
+| `PUBLIC_URL` | `https://<your-dashboard-domain>` (no trailing slash) |
+| `GSC_SITE_URL` | `sc-domain:g2g.com` for a Domain property, or the exact URL-prefix property, e.g. `https://www.g2g.com/` |
 | `SITE_ORIGIN` | `https://www.g2g.com` |
-| `GA4_PROPERTY_ID` | The numeric property ID, e.g. `123456789` |
+| `GA4_PROPERTY_ID` | The numeric property ID (GA4 → Admin → Property details) |
 
-Optional: `SYNC_HISTORY_DAYS` (default 486, about 16 months, GSC's limit), `SYNC_REFRESH_DAYS` (7), `GSC_TOP_QUERIES_PER_PAGE` (50), `GA4_TOP_LANDING_PAGES` (300), `GA4_ORGANIC_CHANNEL` (`Organic Search`), `GA4_REVENUE_METRIC` (`totalRevenue`), `PARTNER_SOURCE` (`partner`), `PARTNER_MEDIUM` (`pb`), `GSC_LAG_DAYS` (2), `GA4_LAG_DAYS` (1).
+Redeploy after adding them.
 
-Mark the key variable as a secret / not shown in build logs. Redeploy after adding variables.
+### 3. Sign in with the team Google account
+Open `https://<your-dashboard-domain>/setup/google?key=<GOOGLE_SETUP_KEY>` and click **Sign in with Google**. Use an account that can already see the GSC property and the GA4 property (any user role is enough; it only reads). Allow both permissions. The page then shows the signed-in account; click **Run sync now** for the first download.
+
+The sign-in is stored only on the server (`/app/storage/google_oauth.json`, never served). **Disconnect** on the same page deletes it. If that person loses access to GSC/GA4 or leaves, sign in again with another account.
+
+(A Google service account also works instead of steps 1–3: set `GOOGLE_SERVICE_ACCOUNT_JSON_BASE64` and add its email to GSC and GA4.)
 
 ### 4. Priority pages and Main Keywords
 The sync fetches GSC data for the URLs in `public/data/main_keyword_assignments.csv` (paths like `/categories/...`), and for each URL its Main Keywords plus its top queries. **Replace the sample rows with your real URLs and keywords before the first sync.**
 
-### 5. First sync, then daily
+### 5. Daily sync
 - Coolify → the application → **Scheduled Tasks → + Add**:
   - Name: `Sync GSC + GA4`
   - Command: `node sync/run-all.js`
   - Frequency: `0 6 * * *` (06:00 server time daily)
   - Timeout: `1800`
-- Click **Execute Now** once for the first run (it downloads ~16 months, so allow up to 30 minutes) and read the output.
+- The first full download can also be started from the setup page (**Run sync now**); it takes several minutes. Its log is shown there.
 - Later runs only refresh the last 7 days. To re-download everything: `node sync/run-all.js --full`. One source only: `node sync/run-all.js gsc` or `ga4`.
 
 What it writes: `site_daily.csv` (GSC clicks/impressions/position + GA4 organic revenue), `gsc_page_daily.json`, `gsc_query_page_daily.json`, `ga4_landing_revenue_daily.json` (top landing pages + query string), `ga4_partner_referrals_daily.json` (utm partner / pb sessions), and `_sync.json` (status and date range, shown under the dashboard title).

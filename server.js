@@ -5,6 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const setup = require('./setup');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -141,6 +142,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/healthz') return send(res, 200, 'ok', { 'Content-Type': 'text/plain' });
   if (!authorized(req)) return send(res, 401, 'Authentication required', { 'WWW-Authenticate': 'Basic realm="G2G SEO Dashboard", charset="UTF-8"', 'Content-Type': 'text/plain' });
   try {
+    if (url.pathname === '/setup/google' || url.pathname.startsWith('/setup/google/')) return await setup.handle(req, res, url);
     if (url.pathname === '/api/store') return await handleStore(req, res, url);
     return serveStatic(req, res, url);
   } catch (e) {
