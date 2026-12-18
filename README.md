@@ -43,6 +43,46 @@ node server.js                      # http://localhost:3000
 docker compose up --build
 ```
 
+## Connecting live data: GSC and GA4
+
+The `sync/` scripts pull Google Search Console and GA4 data into `/app/storage/data`. The dashboard reads those files in place of the sample files of the same name. Nothing needs installing: the scripts use Node only.
+
+### 1. Google Cloud (once)
+1. In Google Cloud Console, create a project (or use an existing one).
+2. **APIs & Services → Library**: enable **Google Search Console API** and **Google Analytics Data API**.
+3. **IAM & Admin → Service Accounts → Create service account** (no roles needed). Open it → **Keys → Add key → JSON**. A `.json` file downloads.
+4. Copy the service account's email (`…@….iam.gserviceaccount.com`).
+
+### 2. Give the service account access
+- **GSC**: Search Console → your property → **Settings → Users and permissions → Add user** → the service account email, permission **Restricted**.
+- **GA4**: Admin → **Property access management** → **+ → Add users** → the service account email, role **Viewer**. Note the **Property ID** (Admin → Property details).
+
+### 3. Coolify environment variables
+| Variable | Value |
+|---|---|
+| `GOOGLE_SERVICE_ACCOUNT_JSON_BASE64` | The JSON key, base64-encoded on one line. Mac/Linux: `base64 -i key.json \| tr -d '\n'` · Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("key.json"))` |
+| `GSC_SITE_URL` | `sc-domain:g2g.com` for a Domain property, or `https://www.g2g.com/` for a URL-prefix property (exactly as shown in GSC) |
+| `SITE_ORIGIN` | `https://www.g2g.com` |
+| `GA4_PROPERTY_ID` | The numeric property ID, e.g. `123456789` |
+
+Optional: `SYNC_HISTORY_DAYS` (default 486, about 16 months, GSC's limit), `SYNC_REFRESH_DAYS` (7), `GSC_TOP_QUERIES_PER_PAGE` (50), `GA4_TOP_LANDING_PAGES` (300), `GA4_ORGANIC_CHANNEL` (`Organic Search`), `GA4_REVENUE_METRIC` (`totalRevenue`), `PARTNER_SOURCE` (`partner`), `PARTNER_MEDIUM` (`pb`), `GSC_LAG_DAYS` (2), `GA4_LAG_DAYS` (1).
+
+Mark the key variable as a secret / not shown in build logs. Redeploy after adding variables.
+
+### 4. Priority pages and Main Keywords
+The sync fetches GSC data for the URLs in `public/data/main_keyword_assignments.csv` (paths like `/categories/...`), and for each URL its Main Keywords plus its top queries. **Replace the sample rows with your real URLs and keywords before the first sync.**
+
+### 5. First sync, then daily
+- Coolify → the application → **Scheduled Tasks → + Add**:
+  - Name: `Sync GSC + GA4`
+  - Command: `node sync/run-all.js`
+  - Frequency: `0 6 * * *` (06:00 server time daily)
+  - Timeout: `1800`
+- Click **Execute Now** once for the first run (it downloads ~16 months, so allow up to 30 minutes) and read the output.
+- Later runs only refresh the last 7 days. To re-download everything: `node sync/run-all.js --full`. One source only: `node sync/run-all.js gsc` or `ga4`.
+
+What it writes: `site_daily.csv` (GSC clicks/impressions/position + GA4 organic revenue), `gsc_page_daily.json`, `gsc_query_page_daily.json`, `ga4_landing_revenue_daily.json` (top landing pages + query string), `ga4_partner_referrals_daily.json` (utm partner / pb sessions), and `_sync.json` (status and date range, shown under the dashboard title).
+
 ## Replacing the sample data
 
 `public/data/datasets.json` maps each dataset id the page reads to a file. To go live with real numbers, replace a file **keeping the same column names** (and, for the three large `.json` files, the same layout: `start`, `days`, and one array per series). Redeploy, or mount `public/data` as a volume and overwrite the files in place.

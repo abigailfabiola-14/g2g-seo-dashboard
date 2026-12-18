@@ -11,6 +11,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const STORAGE_DIR = process.env.STORAGE_DIR || path.join(__dirname, 'storage');
 const STORE_FILE = path.join(STORAGE_DIR, 'store.json');
+const SYNCED_DIR = path.join(STORAGE_DIR, 'data');
 const AUTH_USER = process.env.BASIC_AUTH_USER || '';
 const AUTH_PASS = process.env.BASIC_AUTH_PASSWORD || '';
 const READ_ONLY = /^(1|true|yes)$/i.test(process.env.READ_ONLY || '');
@@ -118,8 +119,13 @@ function serveStatic(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
   let rel = decodeURIComponent(url.pathname);
   if (rel.endsWith('/')) rel += 'index.html';
-  const file = path.normalize(path.join(PUBLIC_DIR, rel));
+  let file = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!file.startsWith(PUBLIC_DIR + path.sep)) return send(res, 403, 'Forbidden');
+  // Data synced from GSC / GA4 (storage/data) is served in place of the sample file of the same name.
+  if (rel.startsWith('/data/')) {
+    const synced = path.normalize(path.join(SYNCED_DIR, rel.slice('/data/'.length)));
+    if (synced.startsWith(SYNCED_DIR + path.sep) && fs.existsSync(synced) && fs.statSync(synced).isFile()) file = synced;
+  }
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
     const ext = path.extname(file).toLowerCase();

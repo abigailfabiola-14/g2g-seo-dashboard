@@ -3,6 +3,7 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=3000 STORAGE_DIR=/app/storage
 COPY package.json server.js ./
 COPY public ./public
+COPY sync ./sync
 RUN mkdir -p /app/storage && chown -R node:node /app/storage
 USER node
 EXPOSE 3000
