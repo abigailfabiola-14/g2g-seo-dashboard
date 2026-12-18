@@ -49,7 +49,8 @@ docker compose up --build
 
 | File | Should come from |
 |---|---|
-| site_daily.csv | GSC (clicks, impressions, avg position by date) + GA4 organic revenue |
+| site_daily.csv | GSC (clicks, impressions by date) + GA4 organic revenue |
+| dataforseo_rank_daily.json | DataForSEO SERP API (Google Organic): daily rank_group of the g2g.com result for each tracked keyword, with the ranked URL. Feeds Avg. Position on Overview, Keypages and Keyword Rankings |
 | gsc_page_daily.json, gsc_query_page_daily.json | GSC Search Analytics API (page; query + page) |
 | ga4_landing_revenue_daily.json | GA4: Landing page + query string, totalRevenue, Organic Search |
 | ga4_partner_referrals_daily.json | GA4: sessions where source = partner and medium = pb, by landing page |
@@ -67,4 +68,6 @@ A scheduled job (cron on the server, or a Coolify Scheduled Task) can write fres
 
 - The **Run audit / refresh** button reloads `screaming_frog_audit.csv`. It does not start a crawl. To crawl on demand you'd run the Screaming Frog CLI on a machine with a licence and write its export to that file.
 - Anyone who can open the dashboard (past basic auth) can add findings and actions; there are no per-user roles.
+- **Download PDF** on the Weekly Snapshot tab opens the browser's print dialog with only that tab; choose "Save as PDF".
+- Backlink edits and manually added backlinks are stored in `storage/store.json`, separate from the SEMrush file.
 - Filter presets are tied to the browser (a random id in local storage), not to a login.
