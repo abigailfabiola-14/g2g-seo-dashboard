@@ -37,8 +37,9 @@ function checks() {
     ['GOOGLE_OAUTH_CLIENT_ID / _SECRET', !!c, c ? 'set' : 'missing: add both in Coolify'],
     ['GSC_SITE_URL', !!process.env.GSC_SITE_URL, process.env.GSC_SITE_URL || 'missing (GSC will be skipped)'],
     ['GA4_PROPERTY_ID', !!process.env.GA4_PROPERTY_ID, process.env.GA4_PROPERTY_ID || 'missing (GA4 will be skipped)'],
+    ['Tier list sheet (TIER_LIST_SHEET_ID)', !!process.env.TIER_LIST_SHEET_ID, process.env.TIER_LIST_SHEET_ID ? 'tab "' + (process.env.TIER_LIST_TAB || 'Final Tier List') + '"' : 'missing (the tier list in the repo is used)'],
     ['DataForSEO login (DATAFORSEO_LOGIN / _PASSWORD)', !!(process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD), process.env.DATAFORSEO_LOGIN ? 'set · ' + (process.env.DATAFORSEO_DEVICE || 'desktop') + ', location ' + (process.env.DATAFORSEO_LOCATION_CODE || '2840') : 'missing (DataForSEO will be skipped)'],
-    ['Signed-in Google account', !!login, login ? (login.email || 'signed in') + ' · since ' + (login.saved_at || '').slice(0, 10) : 'not signed in yet'],
+    ['Signed-in Google account', !!login && /spreadsheets/.test(login.scope || ''), login ? (login.email || 'signed in') + ' · since ' + (login.saved_at || '').slice(0, 10) + (/spreadsheets/.test(login.scope || '') ? '' : ' · sign in again to allow Google Sheets') : 'not signed in yet'],
   ];
 }
 function statusPage(req, res, msg) {
@@ -83,7 +84,7 @@ async function handle(req, res, url) {
     if (!r.ok || !j.refresh_token) return statusPage(req, res, { bad: true, text: 'Google did not return a long-term sign-in (' + (j.error_description || j.error || 'no refresh token') + '). Click Disconnect if shown, then sign in again.' });
     let email = ''; try { email = JSON.parse(Buffer.from(String(j.id_token).split('.')[1], 'base64url').toString()).email || ''; } catch (e) { /* no id token */ }
     const scopes = String(j.scope || '');
-    if (!scopes.includes('webmasters.readonly') || !scopes.includes('analytics.readonly')) return statusPage(req, res, { bad: true, text: 'Sign-in saved nothing: please tick both Search Console and Analytics access on Google\'s screen.' });
+    if (!scopes.includes('webmasters.readonly') || !scopes.includes('analytics.readonly') || !scopes.includes('spreadsheets.readonly')) return statusPage(req, res, { bad: true, text: 'Sign-in saved nothing: please tick all three on Google\'s screen (Search Console, Analytics and Google Sheets, all read-only).' });
     G.saveLogin({ refresh_token: j.refresh_token, email, scope: scopes, saved_at: new Date().toISOString() });
     res.writeHead(303, { Location: '/setup/google?key=' + encodeURIComponent(KEY) + '&done=1', 'Cache-Control': 'no-store' }); return res.end();
   }

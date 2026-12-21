@@ -220,7 +220,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 
   <!-- 2 KEYPAGES -->
   <section class="g-sec" id="keypages" role="tabpanel" hidden>
-    <div><h2 class="g-h2">Keypages</h2><p class="g-purpose">GSC performance of priority landing pages. Click a row to see the Main Keywords assigned to that exact URL. Movement = comparison position − current position, so positive means improved. Choose Previous period, MoM or YoY in the comparison box at the top.</p></div>
+    <div><h2 class="g-h2">Keypages</h2><p class="g-purpose">Every /categories/ URL in GSC (except /offer/ pages). Rows with ▸ are in the Final Tier List: click to see their Main Keywords on that exact URL. Click any other row to chart it. Movement = comparison position − current position, so positive means improved. Choose Previous period, MoM or YoY in the comparison box at the top.</p></div>
     <div class="g-card" id="kp-filters">
       <div class="g-filters" data-filter="kp">
         <label class="g-field">URL<input class="g-in" data-p="kp_q" placeholder="e.g. accounts or ^/categories/(wow|osrs)"></label>
@@ -245,9 +245,9 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     </div>
     <div class="g-card" id="kp-table-card" data-embeddable>
       <h3 class="g-h3">Landing page performance</h3>
-      <p class="g-purpose">Comparison: <span data-draw="cmp-desc">—</span>. Average position is the mean DataForSEO rank of each URL’s Main Keywords.</p>
+      <p class="g-purpose">Comparison: <span data-draw="cmp-desc">—</span>. Average position is the mean DataForSEO rank of each tier-list URL’s Main Keywords; URLs outside the tier list have none.</p>
       <div class="g-tw"><table class="g-t" data-source="keypages_table" data-row-key="landing_page" data-table="kp-table">
-        <thead><tr><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Clicks · <span data-draw="cmp-short">—</span></th><th class="n" data-field="change_pct" data-sort="change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions" data-sort="impressions">Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Impr. · <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position (DataForSEO)</th><th class="n" data-field="prev_position" data-sort="prev_position">Position · <span data-draw="cmp-short">—</span></th><th class="n" data-field="movement" data-sort="movement">Movement <span data-draw="cmp-short">—</span></th><th class="n" data-field="main_keywords" data-sort="main_keywords">Main Keywords</th><th data-field="status" data-sort="status">Status</th></tr></thead>
+        <thead><tr><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Clicks · <span data-draw="cmp-short">—</span></th><th class="n" data-field="change_pct" data-sort="change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions" data-sort="impressions">Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Impr. · <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position (DataForSEO)</th><th class="n" data-field="prev_position" data-sort="prev_position">Position · <span data-draw="cmp-short">—</span></th><th class="n" data-field="movement" data-sort="movement">Movement <span data-draw="cmp-short">—</span></th><th class="n" data-field="main_keywords" data-sort="main_keywords">Main Keywords (tier list)</th><th data-field="status" data-sort="status">Status</th></tr></thead>
         <tbody data-draw="kp-table"></tbody>
       </table></div>
     </div>
@@ -507,18 +507,8 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     </div>
     <div class="g-card" id="op-product-trend" data-embeddable>
       <h3 class="g-h3">Organic average position trend · top 10 products per category</h3>
-      <p class="g-purpose">G2G, GSC average position by Thursday–Wednesday week, top 10 products by latest weekly clicks. Change = first week − latest week, so positive means improved.</p>
-      <div class="g-btn-row" id="pp-cats" role="group" aria-label="Product category">
-        <button type="button" class="g-btn g-on" data-cat="Accounts">Accounts</button>
-        <button type="button" class="g-btn" data-cat="Boosting">Boosting</button>
-        <button type="button" class="g-btn" data-cat="Game Coins">Game Coins</button>
-        <button type="button" class="g-btn" data-cat="Gift Cards">Gift Cards</button>
-        <button type="button" class="g-btn" data-cat="Item">Item</button>
-        <button type="button" class="g-btn" data-cat="Payment Card">Payment Card</button>
-        <button type="button" class="g-btn" data-cat="Platform Engagement">Platform Engagement</button>
-        <button type="button" class="g-btn" data-cat="Software &amp; Apps">Software &amp; Apps</button>
-        <button type="button" class="g-btn" data-cat="Top Up">Top Up</button>
-      </div>
+      <p class="g-purpose">Products, URLs and categories from the Final Tier List; top 10 per category by tier (T1 first), then by last week’s clicks. GSC average position of each product URL by Thursday–Wednesday week. Change = first week − latest week, so positive means improved.</p>
+      <div class="g-btn-row" id="pp-cats" role="group" aria-label="Product category" data-draw="pp-cats" data-source="tier_list"></div>
       <div class="g-tw"><table class="g-t" data-source="product_position_trend" data-row-key="category,product">
         <thead data-draw="pp-head" data-source="product_position_trend"></thead>
         <tbody data-draw="pp-table"></tbody>
@@ -690,7 +680,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
       <dt>Average position</dt><dd>Overview, Keypages and Keyword Rankings: DataForSEO rank (Google US, desktop, rank_group of the g2g.com result), averaged over the days in the period; a page’s position is the mean of its Main Keywords. Combined Performance and AI Visibility still use GSC average position, weighted by impressions. Lower is better.</dd>
       <dt>Ranking movement</dt><dd>Previous position − current position. Positive = improved.</dd>
       <dt>Keyword–URL pairs</dt><dd>Every GSC query + page combination is kept separately; the same keyword on two URLs is two records.</dd>
-      <dt>Main Keywords</dt><dd>Up to five per URL, maintained manually in a separate assignment list (not in imported GSC data).</dd>
+      <dt>Main Keywords</dt><dd>From the Final Tier List tab of the SEO workbook (Google Sheets), read on every sync; the Keywords cell is split at commas.</dd>
       <dt>Search volume</dt><dd>SEMrush US monthly volume. GSC impressions are never used in its place.</dd>
       <dt>Organic revenue</dt><dd>GA4 totalRevenue for the Organic Search channel group, by Landing page + query string. Each session is attributed once to its landing page, so summing variants under a parent does not double-count.</dd>
       <dt>URL normalisation</dt><dd>Drop the query string and fragment; drop a leading locale folder (/id/, /th/, /en-us/ …); map /offer/&lt;slug&gt;/&lt;id&gt; to /categories/&lt;slug&gt;; drop a trailing slash.</dd>

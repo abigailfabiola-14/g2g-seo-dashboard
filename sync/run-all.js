@@ -2,13 +2,14 @@
 // Runs every connected source, then rebuilds site_daily.csv and writes _sync.json (read by the dashboard).
 // Usage: node sync/run-all.js            (daily: refreshes the last SYNC_REFRESH_DAYS days)
 //        node sync/run-all.js --full     (re-downloads the whole history window)
-//        node sync/run-all.js gsc        (one source only: gsc, ga4 or dataforseo)
+//        node sync/run-all.js gsc        (one source only: tierlist, gsc, ga4 or dataforseo)
 const fs = require('fs');
 const path = require('path');
 const L = require('./lib');
 
 const SOURCES = { gsc: require('./gsc'), ga4: require('./ga4') };
 const DFS = require('./dataforseo');
+const TIER = require('./tierlist');
 // Sources whose dates set the dashboard's date range. DataForSEO only starts building history with its first run.
 const RANGE_SOURCES = ['gsc', 'ga4'];
 
@@ -32,6 +33,11 @@ function buildSiteDaily() {
   try { status = JSON.parse(fs.readFileSync(statusFile, 'utf8')); } catch (e) { /* first run */ }
   status.sources = status.sources || {};
   let ok = 0, failed = 0;
+  // The tier list comes first: GSC and DataForSEO use its URLs and Main Keywords.
+  if (TIER.configured() && (!only.length || only.includes('tierlist') || only.includes('gsc') || only.includes('dataforseo'))) {
+    try { L.log('— TIER LIST —'); const t = await TIER.run(); status.sources.tierlist = { status: 'ok', synced_at: new Date().toISOString(), ...t }; ok++; }
+    catch (e) { failed++; console.error('[tierlist] FAILED (keeping the last copy): ' + e.message); status.sources.tierlist = { ...(status.sources.tierlist || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
+  }
   // DataForSEO checks are queued first, so they are processed while GSC and GA4 download.
   const dfs = DFS.configured() && (!only.length || only.includes('dataforseo'));
   let dfsPosted = false;

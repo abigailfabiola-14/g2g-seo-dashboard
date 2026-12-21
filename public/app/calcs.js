@@ -59,7 +59,8 @@ dash.calc('attention', {
     if (k.clicks && k.clicks.change_pct <= -5) out.push({ id: 'a-clicks', area: 'Organic search', severity: 'high', section: 'overview', signal: 'Organic clicks down ' + Math.abs(k.clicks.change_pct).toFixed(1) + '%', detail: 'Site-wide GSC clicks against the comparison period.' });
     if (k.revenue && k.revenue.change_pct <= -5) out.push({ id: 'a-rev', area: 'Revenue', severity: 'high', section: 'revenue', signal: 'Organic revenue down ' + Math.abs(k.revenue.change_pct).toFixed(1) + '%', detail: 'GA4 organic revenue against the comparison period.' });
     const pg = SEO.aggPages(gsc_page_daily, P);
-    const dec = [...pg].map(([u, a]) => ({ u, ch: SEO.pct(a.c, a.p) })).filter((x) => x.ch != null && x.ch <= -10).sort((a, b) => a.ch - b.ch);
+    const tierPages = new Set(main_keyword_assignments.map((m) => m.landing_page));
+    const dec = [...pg].filter(([u]) => tierPages.has(u)).map(([u, a]) => ({ u, ch: SEO.pct(a.c, a.p) })).filter((x) => x.ch != null && x.ch <= -10).sort((a, b) => a.ch - b.ch);
     if (dec.length) out.push({ id: 'a-pages', area: 'Landing pages', severity: 'high', section: 'keypages', signal: dec.length + ' priority page' + (dec.length > 1 ? 's' : '') + ' down 10%+ in clicks', detail: dec.slice(0, 3).map((x) => x.u + ' (' + x.ch.toFixed(1) + '%)').join(', ') });
     const mk = new Set(main_keyword_assignments.map((m) => m.main_keyword + '\u0001' + m.landing_page));
     const ranks = SEO.aggRanks(dataforseo_rank_daily, P);
@@ -79,22 +80,24 @@ dash.calc('attention', {
 
 // ---------- 2. Keypages
 dash.calc('keypages_table', {
-  title: 'Priority landing pages vs comparison',
-  description: 'Per priority landing page: GSC clicks and impressions, and average position = mean DataForSEO rank of its Main Keywords, for the selected and comparison periods; filtered by the Keypages URL filter; movement = comparison − current position; status Improving at +5% clicks or more, Declining at -5% or less.',
+  title: 'Category landing pages vs comparison',
+  description: 'Every /categories/ URL in GSC except /offer/ pages (plus every tier-list URL): GSC clicks and impressions, and average position = mean DataForSEO rank of its tier-list Main Keywords, for the selected and comparison periods; filtered by the Keypages URL filter; movement = comparison − current position; status Improving at +5% clicks or more, Declining at -5% or less.',
   inputs: ['gsc_page_daily', 'main_keyword_assignments', 'dataforseo_rank_daily'],
   fn: (gsc_page_daily, main_keyword_assignments, dataforseo_rank_daily) => {
     const p = dash.params(); const P = SEO.period(p);
     const kws = d3.group(main_keyword_assignments, (m) => m.landing_page);
     const pg = SEO.aggPages(gsc_page_daily, P);
     const ranks = SEO.aggRanks(dataforseo_rank_daily, P);
+    const urls = new Set([...pg.keys()].filter((u) => u.startsWith('/categories/') && !u.includes('/offer/')).concat([...kws.keys()]));
     const out = [];
-    for (const [u, list] of kws) {
+    for (const u of urls) {
       if (!SEO.filt(u, p, 'kp')) continue;
+      const list = kws.get(u) || [];
       const a = pg.get(u) || { c: 0, p: 0, ci: 0, pi: 0 }; const ch = SEO.pct(a.c, a.p);
       const rk = list.map((m) => ranks.get(m.main_keyword + '\u0001' + u)).filter(Boolean);
       const cur = rk.filter((r) => r.pos != null), prv = rk.filter((r) => r.ppos != null);
       const pos = cur.length ? SEO.r1(d3.mean(cur, (r) => r.pos)) : null, ppos = prv.length ? SEO.r1(d3.mean(prv, (r) => r.ppos)) : null;
-      out.push({ landing_page: u, clicks: a.c, prev_clicks: a.p, change_pct: ch, impressions: a.ci, prev_impressions: a.pi, impressions_change_pct: SEO.pct(a.ci, a.pi), avg_position: pos, prev_position: ppos, movement: pos != null && ppos != null ? SEO.r1(ppos - pos) : null, main_keywords: list.length, status: ch == null ? 'New' : ch >= 5 ? 'Improving' : ch <= -5 ? 'Declining' : 'Stable' });
+      out.push({ landing_page: u, tier: list.length ? list[0].tier || '' : '', product: list.length ? list[0].product || '' : '', clicks: a.c, prev_clicks: a.p, change_pct: ch, impressions: a.ci, prev_impressions: a.pi, impressions_change_pct: SEO.pct(a.ci, a.pi), avg_position: pos, prev_position: ppos, movement: pos != null && ppos != null ? SEO.r1(ppos - pos) : null, main_keywords: list.length, status: ch == null ? (a.c ? 'New' : '—') : ch >= 5 ? 'Improving' : ch <= -5 ? 'Declining' : 'Stable' });
     }
     return out;
   },
@@ -117,13 +120,17 @@ dash.calc('keypages_keywords', {
 });
 dash.calc('keypages_daily', {
   title: 'Daily clicks for the selected landing page or filtered group',
-  description: 'Sum of daily GSC clicks over the expanded landing page, or over all priority pages that pass the Keypages filter.',
-  inputs: ['gsc_page_daily', 'main_keyword_assignments'],
-  fn: (gsc_page_daily, main_keyword_assignments) => {
+  description: 'Sum of daily GSC clicks over the selected landing page, or over every /categories/ page (except /offer/) that passes the Keypages filter.',
+  inputs: ['gsc_page_daily'],
+  fn: (gsc_page_daily) => {
     const p = dash.params(); const P = SEO.period(p);
-    const pages = new Set(main_keyword_assignments.map((m) => m.landing_page).filter((u) => (p.kp_sel ? u === p.kp_sel : SEO.filt(u, p, 'kp'))));
-    const by = new Map();
-    for (const x of gsc_page_daily) if (pages.has(x.landing_page)) { const o = by.get(x.date) || { clicks: 0 }; o.clicks += x.clicks; by.set(x.date, o); }
+    const ok = new Map(); const by = new Map();
+    for (const x of gsc_page_daily) {
+      let pass = ok.get(x.landing_page);
+      if (pass == null) { const u = x.landing_page; pass = p.kp_sel ? u === p.kp_sel : u.startsWith('/categories/') && !u.includes('/offer/') && SEO.filt(u, p, 'kp'); ok.set(u, pass); }
+      if (!pass) continue;
+      const o = by.get(x.date) || { clicks: 0 }; o.clicks += x.clicks; by.set(x.date, o);
+    }
     return SEO.dailySeries(by, P, ['clicks']);
   },
 });
@@ -523,22 +530,35 @@ dash.calc('backlink_table', {
   },
 });
 dash.calc('product_position_trend', {
-  title: 'Weekly average position, top 10 products per category',
-  description: 'Last 8 weeks of GSC average position per product; top 10 per category by latest weekly clicks; change = first week − latest week (positive = improved).',
-  inputs: ['product_position_weekly'],
-  fn: (product_position_weekly) => {
-    const weeks = [...new Set(product_position_weekly.map((x) => x.week_start))].sort().slice(-8);
-    const last = weeks[weeks.length - 1]; const out = [];
-    for (const [cat, rows] of d3.group(product_position_weekly, (x) => x.category)) {
-      const prods = d3.group(rows, (x) => x.product);
-      const list = [...prods].map(([product, v]) => {
-        const by = new Map(v.map((x) => [x.week_start, x]));
-        const r = { category: cat, product, landing_url: v[0].landing_url, weekly_clicks: by.get(last) ? +by.get(last).weekly_clicks : 0 };
-        weeks.forEach((w, i) => { r['wk_' + (i + 1)] = by.get(w) ? +by.get(w).avg_position : null; });
-        const f = r.wk_1, l = r['wk_' + weeks.length]; r.change = f != null && l != null ? SEO.r1(f - l) : null;
+  title: 'Weekly GSC average position, top 10 tier-list products per category',
+  description: 'Products and URLs from the Final Tier List; per category the top 10 by tier (T1 first), then by last week’s clicks. Position = GSC average position of the product URL, impression-weighted, per Thursday–Wednesday week for the last 8 complete weeks; change = first week − latest week (positive = improved).',
+  inputs: ['tier_list', 'gsc_page_daily'],
+  fn: (tier_list, gsc_page_daily) => {
+    let max = ''; for (const x of gsc_page_daily) if (x.clicks || x.impressions) { if (x.date > max) max = x.date; }
+    if (!max) return [];
+    const dow = new Date(max + 'T00:00:00Z').getUTCDay(); // last complete Thursday–Wednesday week
+    const lastWed = SEO.addDays(max, -((dow - 3 + 7) % 7));
+    const weeks = []; for (let i = 7; i >= 0; i--) weeks.push(SEO.addDays(lastWed, -6 - 7 * i));
+    const first = weeks[0];
+    const want = new Set(tier_list.map((t) => t.landing_page));
+    const agg = new Map(); // page → week → {w, s, c}
+    for (const x of gsc_page_daily) {
+      if (!want.has(x.landing_page) || x.date < first || x.date > lastWed) continue;
+      const wk = Math.floor(SEO.diffDays(first, x.date) / 7);
+      let m = agg.get(x.landing_page); if (!m) { m = Array.from({ length: 8 }, () => ({ w: 0, s: 0, c: 0 })); agg.set(x.landing_page, m); }
+      const b = m[wk]; b.c += x.clicks || 0;
+      if (x.position != null && x.impressions > 0) { b.w += x.impressions; b.s += x.position * x.impressions; }
+    }
+    const tierRank = (t) => { const n = parseInt(String(t).replace(/\D/g, ''), 10); return isNaN(n) ? 99 : n; };
+    const out = [];
+    for (const [cat, rows] of d3.group(tier_list, (t) => t.category)) {
+      const list = rows.map((t) => {
+        const m = agg.get(t.landing_page); const r = { category: cat, tier: t.tier, product: t.product, landing_url: t.landing_page, weekly_clicks: m ? m[7].c : 0 };
+        for (let i = 0; i < 8; i++) r['wk_' + (i + 1)] = m && m[i].w ? SEO.r1(m[i].s / m[i].w) : null;
+        r.change = r.wk_1 != null && r.wk_8 != null ? SEO.r1(r.wk_1 - r.wk_8) : null;
         return r;
-      }).sort((a, b) => b.weekly_clicks - a.weekly_clicks).slice(0, 10);
-      list.forEach((r, i) => out.push({ rank: i + 1, ...r }));
+      }).sort((a, b) => tierRank(a.tier) - tierRank(b.tier) || b.weekly_clicks - a.weekly_clicks).slice(0, 10);
+      list.forEach((r, i) => out.push({ rank: i + 1, ...r, week_starts: weeks.join(',') }));
     }
     return out;
   },

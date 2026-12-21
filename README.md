@@ -93,6 +93,21 @@ The sync fetches GSC data for the URLs in `public/data/main_keyword_assignments.
 
 What it writes: `site_daily.csv` (GSC clicks/impressions/position + GA4 organic revenue), `gsc_page_daily.json`, `gsc_query_page_daily.json`, `ga4_landing_revenue_daily.json` (top landing pages + query string), `ga4_partner_referrals_daily.json` (utm partner / pb sessions), and `_sync.json` (status and date range, shown under the dashboard title).
 
+## Final Tier List (Google Sheets)
+
+The sync reads the **Final Tier List** tab of the SEO workbook on every run, with the Google account signed in at `/setup/google`. It writes `tier_list.csv` (Tier, Category, Product, URL, Keywords) and `main_keyword_assignments.csv` (one row per Main Keyword; the Keywords cell is split at commas and lower-cased). When the tab is updated each month, the next sync picks it up. If the sheet can't be read, the last copy stays in use.
+
+The tab is found by its header row: the row that has a **URL** and a **Keywords** column (column order doesn't matter; Tier, Category, Product, Accronym/Acronym and Source are read when present). Rows without a URL, or with a URL on another site, are skipped and listed in the sync log.
+
+Setup:
+1. Google Cloud → APIs & Services → Library → enable **Google Sheets API**.
+2. Coolify environment variables: `TIER_LIST_SHEET_ID` = the ID from the sheet's address (the part between `/d/` and `/edit`); optional `TIER_LIST_TAB` (default `Final Tier List`). Redeploy.
+3. On `/setup/google`: **Disconnect**, then **Sign in with Google** again and allow Google Sheets (read-only) as well. The signed-in account must be able to open the sheet.
+
+What uses it: Keypages (▸ dropdown and Main Keywords only for tier-list URLs), Keyword Rankings (Main Keywords are always included), DataForSEO (checks every Main Keyword), and the Off-page position trend (categories, products and URLs).
+
+Size limits: Keypages keeps the top `KEYPAGES_MAX_PAGES` (default 1000) `/categories/` URLs by clicks (`/offer/` excluded; change with `GSC_PAGE_INCLUDE` / `GSC_PAGE_EXCLUDE`) plus every tier-list URL. Keyword Rankings keeps the top `KEYWORDS_MAX_PAIRS` (default 1000) keyword + URL pairs by clicks over the last 90 days plus every Main Keyword. `GSC_PARALLEL` (4) sets how many URLs are fetched at once.
+
 ## Connecting DataForSEO (average position)
 
 `sync/dataforseo.js` checks Google's ranking for each Main Keyword once a day with the DataForSEO SERP API (Google Organic, standard queue) and records the rank of every g2g result in the top 100, with the URL that ranks. It runs as part of `node sync/run-all.js`: the checks are queued first, GSC and GA4 download while DataForSEO works, then the results are collected (usually within 5–20 minutes; any still queued are collected on the next run).
@@ -108,7 +123,7 @@ Coolify environment variables:
 
 Optional: `DATAFORSEO_LOCATION_CODE` (2840 = United States), `DATAFORSEO_LANGUAGE_CODE` (`en`), `DATAFORSEO_DEVICE` (`desktop` or `mobile`), `DATAFORSEO_DEPTH` (100 results), `DATAFORSEO_PRIORITY` (1 = standard; 2 = faster, costs double), `DATAFORSEO_WAIT_MINUTES` (20), `DATAFORSEO_TOP_GSC_QUERIES_PER_PAGE` (0; set e.g. 10 to also track each priority page's top GSC queries).
 
-Cost: each check with depth 100 is 10 SERP pages, about $0.006 in the standard queue, so 40 keywords a day is roughly $0.25 a day (about $7–8 a month). The sync log shows your balance and each run's cost. Run only DataForSEO: `node sync/run-all.js dataforseo`.
+Cost: each check with depth 100 is 10 SERP pages, about $0.006 in the standard queue. With the Final Tier List (about 300 Main Keywords) that is roughly $1.85 a day (about $55 a month); `DATAFORSEO_DEPTH=30` (ranks up to 30) cuts it to about $0.55 a day. The sync log shows your balance and each run's cost. Run only DataForSEO: `node sync/run-all.js dataforseo`.
 
 ## Replacing the sample data
 

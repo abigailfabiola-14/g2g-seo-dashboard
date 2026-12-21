@@ -94,10 +94,6 @@
       "file": "peec_ai_visibility_weekly.csv",
       "format": "csv"
     },
-    "product_position_weekly": {
-      "file": "product_position_weekly.csv",
-      "format": "csv"
-    },
     "screaming_frog_audit": {
       "file": "screaming_frog_audit.csv",
       "format": "csv"
@@ -177,6 +173,10 @@
     "manual_backlinks": {
       "kind": "store",
       "path": "data/team/manual_backlinks"
+    },
+    "tier_list": {
+      "file": "tier_list.csv",
+      "format": "csv"
     }
   }
 }

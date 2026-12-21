@@ -9,7 +9,7 @@ const { env, STORAGE_DIR } = require('./lib');
 
 const TOKEN_FILE = path.join(STORAGE_DIR, 'google_oauth.json');
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/webmasters.readonly', 'https://www.googleapis.com/auth/analytics.readonly'];
+const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/webmasters.readonly', 'https://www.googleapis.com/auth/analytics.readonly', 'https://www.googleapis.com/auth/spreadsheets.readonly'];
 
 function savedLogin() {
   try { const j = JSON.parse(fs.readFileSync(TOKEN_FILE, 'utf8')); return j && j.refresh_token ? j : null; } catch (e) { return null; }
@@ -72,17 +72,18 @@ async function accessToken(scope) {
   cache.set(key, { token: r.j.access_token, exp: Date.now() + (r.j.expires_in || 3600) * 1000 });
   return r.j.access_token;
 }
-// POST JSON with retries on rate limits and server errors.
+// POST (or GET when body is null) JSON with retries on rate limits and server errors.
 async function postJSON(url, body, scope) {
   for (let attempt = 1; ; attempt++) {
     const token = await accessToken(scope);
-    const res = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch(url, body == null ? { headers: { Authorization: 'Bearer ' + token } } : { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (res.ok) return res.json();
     const text = await res.text();
     if ((res.status === 429 || res.status >= 500) && attempt < 5) { await new Promise((r) => setTimeout(r, 2000 * attempt * attempt)); continue; }
     let msg = text; try { msg = JSON.parse(text).error.message; } catch (e) { /* keep text */ }
-    if (res.status === 403 && authMode() === 'oauth') msg += ' (the signed-in Google account needs access to this property)';
+    if (res.status === 403 && authMode() === 'oauth') msg += /scope/i.test(msg) ? ' (sign in again on /setup/google to grant the new permission)' : ' (the signed-in Google account needs access to this property or file)';
     throw new Error(res.status + ' ' + msg);
   }
 }
-module.exports = { accessToken, postJSON, authMode, savedLogin, saveLogin, oauthClient, SCOPES, TOKEN_FILE, TOKEN_URL };
+const getJSON = (url, scope) => postJSON(url, null, scope);
+module.exports = { accessToken, postJSON, getJSON, authMode, savedLogin, saveLogin, oauthClient, SCOPES, TOKEN_FILE, TOKEN_URL };

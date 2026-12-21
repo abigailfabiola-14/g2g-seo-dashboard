@@ -35,8 +35,9 @@ function writeData(name, text) {
   log('wrote', name, Math.round(text.length / 1024) + ' KB');
 }
 
-// Minimal CSV (RFC 4180 quoting).
-function parseCSV(text) {
+// Minimal CSV (RFC 4180 quoting). parseRows gives arrays of cells; parseCSV gives objects keyed by the first row.
+function parseCSV(text) { const rows = parseRows(text); const head = rows.shift() || []; return rows.filter((r) => r.length > 1 || r[0] !== '').map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? '']))); }
+function parseRows(text) {
   const rows = []; let row = [], cell = '', q = false;
   text = text.replace(/^\uFEFF/, '');
   for (let i = 0; i < text.length; i++) {
@@ -48,8 +49,7 @@ function parseCSV(text) {
     else cell += c;
   }
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-  const head = rows.shift() || [];
-  return rows.filter((r) => r.length > 1 || r[0] !== '').map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+  return rows;
 }
 function toCSV(columns, rows) {
   const esc = (v) => { v = v == null ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -103,4 +103,4 @@ function toPath(u) {
   return p || '/';
 }
 
-module.exports = { ROOT, STORAGE_DIR, OUT_DIR, SAMPLE_DIR, env, int, DAY, iso, addDays, diffDays, today, dateRange, windows, log, readData, readSynced, writeData, parseCSV, toCSV, mergeColumnar, priorityPages, toPath };
+module.exports = { ROOT, STORAGE_DIR, OUT_DIR, SAMPLE_DIR, env, int, DAY, iso, addDays, diffDays, today, dateRange, windows, log, readData, readSynced, writeData, parseCSV, parseRows, toCSV, mergeColumnar, priorityPages, toPath };

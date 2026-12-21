@@ -355,9 +355,9 @@ dash.draw('kp-table', (tb) => {
   const d = dash.data('keypages_table'); if (statusMsg(tb, d, 12)) return;
   const kd = dash.data('keypages_keywords');
   const sel = dash.params().kp_sel;
-  const rows = sorted('kp-table', S.sort['kp-table'] ? d.data : d.data.slice().sort((a, b) => b.clicks - a.clicks));
+  const rows = sorted('kp-table', S.sort['kp-table'] ? d.data : d.data.slice().sort((a, b) => b.clicks - a.clicks || b.main_keywords - a.main_keywords));
   fillTable(tb, rows, [
-    { f: 'landing_page', cls: 'g-url', render: (r, td) => { td.append(el('span', 'g-caret', S.expanded.has(r.landing_page) ? '▾' : '▸'), document.createTextNode(r.landing_page)); } },
+    { f: 'landing_page', cls: 'g-url', render: (r, td) => { td.append(el('span', 'g-caret', r.main_keywords ? (S.expanded.has(r.landing_page) ? '▾' : '▸') : ''), document.createTextNode(r.landing_page)); if (r.product) td.append(el('div', 'g-flat', r.tier + ' · ' + r.product)); } },
     { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('change_pct', 'up'),
     { f: 'impressions', fmt: 'num', n: 1 }, { f: 'prev_impressions', fmt: 'num', n: 1 }, chgCell('impressions_change_pct', 'up'),
     { f: 'avg_position', fmt: 'pos', n: 1 }, { f: 'prev_position', fmt: 'pos', n: 1 }, chgCell('movement', 'up', 'mov'), { f: 'main_keywords', fmt: 'num', n: 1 },
@@ -365,9 +365,11 @@ dash.draw('kp-table', (tb) => {
   ], {
     rowClass: (r) => 'g-click' + (r.landing_page === sel ? ' g-sel' : ''),
     onRow: (tr, r) => {
-      tr.tabIndex = 0; tr.setAttribute('aria-expanded', S.expanded.has(r.landing_page) ? 'true' : 'false');
+      tr.tabIndex = 0; if (r.main_keywords) tr.setAttribute('aria-expanded', S.expanded.has(r.landing_page) ? 'true' : 'false');
       const toggle = () => {
-        const u = r.landing_page; const open = S.expanded.has(u);
+        const u = r.landing_page;
+        if (!r.main_keywords) { dash.setParams({ kp_sel: dash.params().kp_sel === u ? '' : u }); return; } // no tier-list keywords: select for the chart only
+        const open = S.expanded.has(u);
         if (open) S.expanded.delete(u); else S.expanded.add(u);
         const p = dash.params();
         if (!open) dash.setParams({ kp_sel: u }); else if (p.kp_sel === u) dash.setParams({ kp_sel: '' }); else dash.draw('kp-table');
@@ -376,7 +378,7 @@ dash.draw('kp-table', (tb) => {
       tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
     },
     after: (r) => {
-      if (!S.expanded.has(r.landing_page)) return null;
+      if (!r.main_keywords || !S.expanded.has(r.landing_page)) return null;
       const tr = el('tr', 'g-sub'); const td = el('td'); td.colSpan = 12; tr.append(td);
       if (kd.status !== 'ok') { td.append(el('p', 'g-empty', kd.status === 'loading' ? 'Loading Main Keywords…' : 'Main Keywords could not load.')); return tr; }
       const kws = kd.data.filter((k) => k.landing_page === r.landing_page);
@@ -733,25 +735,28 @@ dash.draw('ref-chart', (host) => {
   const d = dash.data('partner_referral_daily'); if (failed(host, d)) return;
   SEO.lineChart(host, d.data, { cur: 'sessions', prev: 'prev_sessions', fmt: 'num', tick: (v) => SEO.short(v), anomaly: 'anomaly_sessions', label: 'Daily partner referral sessions from backlinks' });
 });
-S.ppCat = 'Accounts';
-document.querySelectorAll('#pp-cats [data-cat]').forEach((b) => b.addEventListener('click', () => {
-  S.ppCat = b.dataset.cat; document.querySelectorAll('#pp-cats [data-cat]').forEach((x) => x.classList.toggle('g-on', x === b)); dash.draw('pp-table');
-}));
+S.ppCat = '';
+dash.draw('pp-cats', (host) => {
+  const d0 = dash.data('tier_list');
+  const cats = d0.status === 'ok' ? [...new Set(d0.data.map((t) => t.category).filter(Boolean))] : [];
+  if (!cats.includes(S.ppCat)) S.ppCat = cats[0] || '';
+  host.replaceChildren(...cats.map((c) => { const b = el('button', 'g-btn' + (c === S.ppCat ? ' g-on' : ''), c); b.type = 'button'; b.addEventListener('click', () => { S.ppCat = c; dash.draw('pp-cats'); dash.draw('pp-head'); dash.draw('pp-table'); }); return b; }));
+});
 dash.draw('pp-head', (thead) => {
-  const d = dash.data('product_position_weekly');
-  const weeks = d.status === 'ok' ? [...new Set(d.data.map((x) => x.week_start))].sort().slice(-8) : [];
+  const d0 = dash.data('product_position_trend');
+  const weeks = d0.status === 'ok' && d0.data[0] ? d0.data[0].week_starts.split(',') : [];
   const tr = el('tr');
   const th = (f, label, n) => { const h = el('th', n ? 'n' : '', label); h.setAttribute('data-field', f); tr.append(h); };
-  th('rank', '#', 1); th('product', 'Product'); th('landing_url', 'Landing URL');
+  th('rank', '#', 1); th('product', 'Product'); th('tier', 'Tier'); th('landing_url', 'Landing URL');
   weeks.forEach((w, i) => th('wk_' + (i + 1), SEO.fmt(w, 'dshort'), 1));
   th('change', 'Change', 1); th('trend', 'Trend');
   thead.replaceChildren(tr);
 });
 dash.draw('pp-table', (tb) => {
-  const d = dash.data('product_position_trend'); if (statusMsg(tb, d, 13)) return;
+  const d = dash.data('product_position_trend'); if (statusMsg(tb, d, 14)) return;
   const rows = d.data.filter((r) => r.category === S.ppCat);
   const nW = Object.keys(rows[0] || {}).filter((k) => /^wk_\d+$/.test(k)).length;
-  const cols = [{ f: 'rank', fmt: 'num', n: 1 }, { f: 'product' }, urlCell('landing_url')];
+  const cols = [{ f: 'rank', fmt: 'num', n: 1 }, { f: 'product' }, { f: 'tier' }, urlCell('landing_url')];
   for (let i = 1; i <= nW; i++) cols.push({ f: 'wk_' + i, fmt: 'pos', n: 1 });
   cols.push(chgCell('change', 'up', 'mov'));
   cols.push({ f: 'trend', render: (r, td) => {

@@ -5,6 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const setup = require('./setup');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -131,9 +132,14 @@ function serveStatic(req, res, url) {
     if (err || !st.isFile()) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
     const ext = path.extname(file).toLowerCase();
     const cache = ext === '.html' || rel.startsWith('/data/') ? 'no-cache' : 'public, max-age=3600';
-    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': cache });
+    // Text files are sent gzip-compressed when the browser accepts it (the data files shrink about 5–10×).
+    const gzip = /\.(json|csv|js|html|css|txt|svg)$/.test(ext) && st.size > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    const headers = { ...SECURITY_HEADERS, 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, Vary: 'Accept-Encoding' };
+    if (gzip) headers['Content-Encoding'] = 'gzip'; else headers['Content-Length'] = st.size;
+    res.writeHead(200, headers);
     if (req.method === 'HEAD') return res.end();
-    fs.createReadStream(file).pipe(res);
+    const stream = fs.createReadStream(file);
+    if (gzip) stream.pipe(zlib.createGzip({ level: 6 })).pipe(res); else stream.pipe(res);
   });
 }
 
