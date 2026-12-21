@@ -37,6 +37,7 @@ function checks() {
     ['GOOGLE_OAUTH_CLIENT_ID / _SECRET', !!c, c ? 'set' : 'missing: add both in Coolify'],
     ['GSC_SITE_URL', !!process.env.GSC_SITE_URL, process.env.GSC_SITE_URL || 'missing (GSC will be skipped)'],
     ['GA4_PROPERTY_ID', !!process.env.GA4_PROPERTY_ID, process.env.GA4_PROPERTY_ID || 'missing (GA4 will be skipped)'],
+    ['DataForSEO login (DATAFORSEO_LOGIN / _PASSWORD)', !!(process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD), process.env.DATAFORSEO_LOGIN ? 'set · ' + (process.env.DATAFORSEO_DEVICE || 'desktop') + ', location ' + (process.env.DATAFORSEO_LOCATION_CODE || '2840') : 'missing (DataForSEO will be skipped)'],
     ['Signed-in Google account', !!login, login ? (login.email || 'signed in') + ' · since ' + (login.saved_at || '').slice(0, 10) : 'not signed in yet'],
   ];
 }
@@ -99,7 +100,7 @@ async function handle(req, res, url) {
   }
   if (p === '/setup/google/sync' && req.method === 'POST') {
     const started = runSync(body.get('full') === '1');
-    return statusPage(req, res, started ? { text: 'Sync started. Click Refresh to follow the log.' } : { bad: true, text: 'A sync is already running.' });
+    return statusPage(req, res, started ? { text: 'Sync started. Click Refresh to follow the log. With DataForSEO on, the run waits for its rank checks (usually 5–20 minutes).' } : { bad: true, text: 'A sync is already running.' });
   }
   if (p === '/setup/google/disconnect' && req.method === 'POST') {
     try { fs.unlinkSync(G.TOKEN_FILE); } catch (e) { /* already gone */ }

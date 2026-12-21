@@ -2,12 +2,15 @@
 // Runs every connected source, then rebuilds site_daily.csv and writes _sync.json (read by the dashboard).
 // Usage: node sync/run-all.js            (daily: refreshes the last SYNC_REFRESH_DAYS days)
 //        node sync/run-all.js --full     (re-downloads the whole history window)
-//        node sync/run-all.js gsc        (one source only)
+//        node sync/run-all.js gsc        (one source only: gsc, ga4 or dataforseo)
 const fs = require('fs');
 const path = require('path');
 const L = require('./lib');
 
 const SOURCES = { gsc: require('./gsc'), ga4: require('./ga4') };
+const DFS = require('./dataforseo');
+// Sources whose dates set the dashboard's date range. DataForSEO only starts building history with its first run.
+const RANGE_SOURCES = ['gsc', 'ga4'];
 
 function buildSiteDaily() {
   const read = (n) => { const f = path.join(L.STORAGE_DIR, 'sync-cache', n); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; };
@@ -29,6 +32,13 @@ function buildSiteDaily() {
   try { status = JSON.parse(fs.readFileSync(statusFile, 'utf8')); } catch (e) { /* first run */ }
   status.sources = status.sources || {};
   let ok = 0, failed = 0;
+  // DataForSEO checks are queued first, so they are processed while GSC and GA4 download.
+  const dfs = DFS.configured() && (!only.length || only.includes('dataforseo'));
+  let dfsPosted = false;
+  if (dfs) {
+    try { L.log('— DATAFORSEO (post) —'); await DFS.post(); dfsPosted = true; }
+    catch (e) { failed++; console.error('[dataforseo] FAILED: ' + e.message); status.sources.dataforseo = { ...(status.sources.dataforseo || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
+  }
   for (const [name, mod] of Object.entries(SOURCES)) {
     if (only.length && !only.includes(name)) continue;
     const t0 = Date.now();
@@ -43,8 +53,13 @@ function buildSiteDaily() {
       status.sources[name] = { ...(status.sources[name] || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() };
     }
   }
+  if (dfsPosted) {
+    const t0 = Date.now();
+    try { L.log('— DATAFORSEO (collect) —'); const r = await DFS.collect(); status.sources.dataforseo = { status: 'ok', synced_at: new Date().toISOString(), start: r.start, end: r.end, seconds: Math.round((Date.now() - t0) / 1000) }; ok++; }
+    catch (e) { failed++; console.error('[dataforseo] FAILED: ' + e.message); status.sources.dataforseo = { ...(status.sources.dataforseo || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
+  }
   try { buildSiteDaily(); } catch (e) { failed++; console.error('[site_daily] FAILED: ' + e.message); }
-  const good = Object.values(status.sources).filter((s) => s.status === 'ok' || s.end);
+  const good = Object.entries(status.sources).filter(([n, s]) => RANGE_SOURCES.includes(n) && (s.status === 'ok' || s.end)).map(([, s]) => s);
   if (good.length) {
     status.mode = 'live';
     status.data_end = good.map((s) => s.end).sort()[0];

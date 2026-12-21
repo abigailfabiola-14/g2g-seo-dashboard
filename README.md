@@ -70,6 +70,8 @@ The `sync/` scripts pull Google Search Console and GA4 data into `/app/storage/d
 
 Redeploy after adding them.
 
+Optional: `SYNC_HISTORY_DAYS` (default 486, about 16 months, GSC's limit), `SYNC_REFRESH_DAYS` (7), `GSC_TOP_QUERIES_PER_PAGE` (50), `GA4_TOP_LANDING_PAGES` (300), `GA4_REVENUE_METRIC` (`totalRevenue`; or `purchaseRevenue`), `GA4_ORGANIC_CHANNEL` (`Organic Search`), `GA4_CHANNEL_DIMENSION` (`sessionDefaultChannelGroup`; set `sessionPrimaryChannelGroup` to match GA4's Traffic acquisition report when the property has its own primary channel group), `PARTNER_SOURCE` (`partner`), `PARTNER_MEDIUM` (`pb`), `GSC_LAG_DAYS` (2), `GA4_LAG_DAYS` (1). After changing a GA4 or GSC setting, run **Full re-download** once.
+
 ### 3. Sign in with the team Google account
 Open `https://<your-dashboard-domain>/setup/google?key=<GOOGLE_SETUP_KEY>` and click **Sign in with Google**. Use an account that can already see the GSC property and the GA4 property (any user role is enough; it only reads). Allow both permissions. The page then shows the signed-in account; click **Run sync now** for the first download.
 
@@ -90,6 +92,23 @@ The sync fetches GSC data for the URLs in `public/data/main_keyword_assignments.
 - Later runs only refresh the last 7 days. To re-download everything: `node sync/run-all.js --full`. One source only: `node sync/run-all.js gsc` or `ga4`.
 
 What it writes: `site_daily.csv` (GSC clicks/impressions/position + GA4 organic revenue), `gsc_page_daily.json`, `gsc_query_page_daily.json`, `ga4_landing_revenue_daily.json` (top landing pages + query string), `ga4_partner_referrals_daily.json` (utm partner / pb sessions), and `_sync.json` (status and date range, shown under the dashboard title).
+
+## Connecting DataForSEO (average position)
+
+`sync/dataforseo.js` checks Google's ranking for each Main Keyword once a day with the DataForSEO SERP API (Google Organic, standard queue) and records the rank of every g2g result in the top 100, with the URL that ranks. It runs as part of `node sync/run-all.js`: the checks are queued first, GSC and GA4 download while DataForSEO works, then the results are collected (usually within 5–20 minutes; any still queued are collected on the next run).
+
+DataForSEO has no stored daily history for your keywords, so the rank history starts on the first run and grows by one day per day. Because the dashboard's period ends at GSC's latest day (about 2 days ago), ranks appear in the dashboard from the second or third day.
+
+Coolify environment variables:
+
+| Variable | Value |
+|---|---|
+| `DATAFORSEO_LOGIN` | API login from app.dataforseo.com → **API Access** (usually your account email) |
+| `DATAFORSEO_PASSWORD` | The **API password** shown on that page (not your website password) |
+
+Optional: `DATAFORSEO_LOCATION_CODE` (2840 = United States), `DATAFORSEO_LANGUAGE_CODE` (`en`), `DATAFORSEO_DEVICE` (`desktop` or `mobile`), `DATAFORSEO_DEPTH` (100 results), `DATAFORSEO_PRIORITY` (1 = standard; 2 = faster, costs double), `DATAFORSEO_WAIT_MINUTES` (20), `DATAFORSEO_TOP_GSC_QUERIES_PER_PAGE` (0; set e.g. 10 to also track each priority page's top GSC queries).
+
+Cost: each check with depth 100 is 10 SERP pages, about $0.006 in the standard queue, so 40 keywords a day is roughly $0.25 a day (about $7–8 a month). The sync log shows your balance and each run's cost. Run only DataForSEO: `node sync/run-all.js dataforseo`.
 
 ## Replacing the sample data
 

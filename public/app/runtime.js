@@ -121,7 +121,7 @@
 
   // Boot: read config, then let the page scripts (already registered) draw.
   const addDays = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-  const SOURCE_NAMES = { gsc: 'GSC', ga4: 'GA4' };
+  const SOURCE_NAMES = { gsc: 'GSC', ga4: 'GA4', dataforseo: 'DataForSEO' };
   // _sync.json says which sources are live and what dates the data covers (sample copy until the first sync).
   function showSync(st) {
     const live = Object.entries((st && st.sources) || {}).filter(([, v]) => v.status === 'ok' || v.end);
@@ -129,8 +129,11 @@
     const el = document.querySelector('#dash-root .g-note');
     if (!el || !live.length) return;
     const when = st.updated_at ? new Date(st.updated_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
-    let t = 'Live data: ' + live.map(([k]) => SOURCE_NAMES[k] || k).join(', ') + ' (data to ' + st.data_end + (when ? ', synced ' + when : '') + '). ';
-    t += 'DataForSEO, SEMrush, Peec AI, Screaming Frog, the action tracker seeds and the weekly snapshot are still sample data.';
+    const liveKeys = live.map(([k]) => k);
+    let t = 'Live data: ' + liveKeys.map((k) => SOURCE_NAMES[k] || k).join(', ') + ' (data to ' + st.data_end + (when ? ', synced ' + when : '') + '). ';
+    if (liveKeys.includes('dataforseo') && st.sources.dataforseo.start) t += 'DataForSEO ranks since ' + st.sources.dataforseo.start + '. ';
+    const sample = (liveKeys.includes('dataforseo') ? [] : ['DataForSEO']).concat(['SEMrush', 'Peec AI', 'Screaming Frog', 'the action tracker seeds', 'the weekly snapshot']);
+    t += sample.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' are still sample data.';
     if (failed.length) t += ' Last sync failed for ' + failed.map(([k]) => SOURCE_NAMES[k] || k).join(', ') + '.';
     el.textContent = t;
   }
