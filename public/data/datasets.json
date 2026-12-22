@@ -178,6 +178,34 @@
     "tier_list": {
       "file": "tier_list.csv",
       "format": "csv"
+    },
+    "peec_brands": {
+      "file": "peec_brands.csv",
+      "format": "csv"
+    },
+    "peec_channels": {
+      "file": "peec_channels.csv",
+      "format": "csv"
+    },
+    "peec_prompts": {
+      "file": "peec_prompts.csv",
+      "format": "csv"
+    },
+    "peec_brand_daily": {
+      "file": "peec_brand_daily.csv",
+      "format": "csv"
+    },
+    "peec_prompt_brand_daily": {
+      "file": "peec_prompt_brand_daily.csv",
+      "format": "csv"
+    },
+    "peec_own_citations_daily": {
+      "file": "peec_own_citations_daily.csv",
+      "format": "csv"
+    },
+    "peec_competitor_citations_daily": {
+      "file": "peec_competitor_citations_daily.csv",
+      "format": "csv"
     }
   }
 }

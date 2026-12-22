@@ -128,6 +128,27 @@ Optional: `DATAFORSEO_LOCATION_CODE` (2840 = United States), `DATAFORSEO_LANGUAG
 
 Cost: each check with depth 100 is 10 SERP pages, about $0.006 in the standard queue. With the current Final Tier List (105 Tier 1 keywords daily, 204 others weekly, about 4,080 checks a month) that is about $24.50 a month at depth 100, $12.25 at depth 50. The sync log shows your balance and each run's cost. Run only DataForSEO: `node sync/run-all.js dataforseo`.
 
+## Connecting Peec AI (AI Visibility)
+
+`sync/peec.js` reads the Peec AI Customer API (`https://api.peec.ai/customer/v1`) once a day as part of `node sync/run-all.js`. It reads the Customer API with an API key (plans with API access; app.peec.ai → **Company → API Keys**, company admins only, read-only is enough) or, without one, Peec's MCP server with an MCP key.
+
+Coolify environment variables:
+
+| Variable | Value |
+|---|---|
+| `PEEC_API_KEY` | The API key (keep it only in Coolify) |
+| `PEEC_MCP_KEY` | Instead of an API key, on plans that can't create one: an MCP key from app.peec.ai → **Account → MCP**. The sync then reads the same data through Peec's MCP server (`https://api.peec.ai/mcp`). Paste the key only, without "Bearer". The key acts as your Peec user, so it sees the projects you can see |
+| `PEEC_PROJECT_ID` | Only needed when the key sees more than one project: the project ID (`or_…`). The sync log lists them if it's missing |
+
+Optional: `PEEC_HISTORY_DAYS` (120), `PEEC_BRAND_PROMPT_TAG` (name of the Peec tag that marks brand prompts; without it, prompts containing your brand name count as brand prompts), `PEEC_OWN_DOMAINS` (extra own domains, e.g. `g2g.com`, if your brand in Peec has none).
+
+What it downloads (daily, so every figure follows the selected period): brands (yours is the one marked as your own brand in Peec), AI platforms (model channels), prompts with topics and tags, and the Brands, URLs and Domains reports. What the AI Visibility tab shows from it:
+- Visibility = chats that mention the brand ÷ all chats; position = average place in the answer (1 = named first); sentiment 0–100; share of voice = the brand's mentions ÷ all tracked brands' mentions.
+- Citations = times your g2g.com pages were cited as a source. Competitor citations come from their domains in Peec.
+- SEO Ranking vs AI Visibility: each prompt's landing page is your URL cited most for it, and its keyword is that URL's Main Keyword sharing most words with the prompt.
+- When the selected period ends on the latest day, Peec AI data up to today is included.
+The AI referral users KPI and the Weekly Snapshot AI table still use sample GA4 data. Run only Peec AI: `node sync/run-all.js peec`.
+
 ## Replacing the sample data
 
 `public/data/datasets.json` maps each dataset id the page reads to a file. To go live with real numbers, replace a file **keeping the same column names** (and, for the three large `.json` files, the same layout: `start`, `days`, and one array per series). Redeploy, or mount `public/data` as a volume and overwrite the files in place.

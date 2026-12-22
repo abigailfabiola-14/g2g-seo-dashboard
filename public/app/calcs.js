@@ -50,8 +50,8 @@ dash.calc('overview_daily', {
 dash.calc('attention', {
   title: 'What needs attention',
   description: 'Rule-based signals: site clicks/revenue drop over 5%, priority pages down 10%+, main keywords losing 1.5+ DataForSEO positions, competitor-only AI prompts, lost > new referring domains, open critical technical issues.',
-  inputs: ['kpi_overview', 'gsc_page_daily', 'dataforseo_rank_daily', 'main_keyword_assignments', 'peec_ai_prompts', 'semrush_refdomains_weekly', 'technical_issues'],
-  fn: (kpi_overview, gsc_page_daily, dataforseo_rank_daily, main_keyword_assignments, peec_ai_prompts, semrush_refdomains_weekly, technical_issues) => {
+  inputs: ['kpi_overview', 'gsc_page_daily', 'dataforseo_rank_daily', 'main_keyword_assignments', 'ai_src_prompts', 'semrush_refdomains_weekly', 'technical_issues'],
+  fn: (kpi_overview, gsc_page_daily, dataforseo_rank_daily, main_keyword_assignments, ai_src_prompts, semrush_refdomains_weekly, technical_issues) => {
     const P = SEO.period(dash.params()); const out = [];
     const k = Object.fromEntries((kpi_overview || []).map((x) => [x.key, x]));
     if (k.clicks && k.clicks.change_pct <= -5) out.push({ id: 'a-clicks', area: 'Organic search', severity: 'high', section: 'overview', signal: 'Organic clicks down ' + Math.abs(k.clicks.change_pct).toFixed(1) + '%', detail: 'Site-wide GSC clicks against the comparison period.' });
@@ -64,7 +64,7 @@ dash.calc('attention', {
     const ranks = SEO.aggRanks(dataforseo_rank_daily, P);
     const lost = [...ranks.entries()].filter(([key, a]) => mk.has(key) && a.mov != null && a.mov <= -1.5).map(([, a]) => a).sort((a, b) => a.mov - b.mov);
     if (lost.length) out.push({ id: 'a-kw', area: 'Rankings', severity: 'high', section: 'keywords', signal: lost.length + ' Main Keyword' + (lost.length > 1 ? 's' : '') + ' lost 1.5+ positions (DataForSEO)', detail: lost.slice(0, 3).map((a) => '“' + a.keyword + '” ' + a.ppos + ' → ' + a.pos).join(', ') });
-    const gap = peec_ai_prompts.filter((x) => x.g2g_cited === 'no' && x.competitor_cited === 'yes');
+    const gap = ai_src_prompts.filter((x) => x.g2g_cited === 'no' && x.competitor_cited === 'yes');
     if (gap.length) out.push({ id: 'a-ai', area: 'AI visibility', severity: 'medium', section: 'ai', signal: gap.length + ' prompts cite competitors but not G2G', detail: gap.slice(0, 2).map((x) => '“' + x.prompt + '”').join(', ') });
     const w = semrush_refdomains_weekly.slice().sort((a, b) => (a.week_start < b.week_start ? -1 : 1)).slice(-4);
     const nw = d3.sum(w, (x) => +x.new_referring_domains), ls = d3.sum(w, (x) => +x.lost_referring_domains);
@@ -73,6 +73,140 @@ dash.calc('attention', {
     if (crit.length) out.push({ id: 'a-tech', area: 'Technical SEO', severity: 'high', section: 'technical', signal: crit.length + ' critical technical issue' + (crit.length > 1 ? 's' : '') + ' open', detail: crit.map((x) => x.issue).join('; ') });
     if (!out.length) out.push({ id: 'a-none', area: 'All areas', severity: 'ok', section: 'overview', signal: 'No signals crossed their thresholds', detail: 'Nothing needs attention for this period.' });
     return out;
+  },
+});
+
+
+// ---------- 6a. Peec AI: live figures for the selected period, or the sample files until Peec AI is connected.
+// Each ai_src_* calc returns rows shaped like the matching sample file (peec_ai_*.csv), so the AI Visibility tab reads either.
+const PEEC = {
+  live: (rows) => Array.isArray(rows) && rows.length > 0,
+  // Current window runs to today when the period ends on the latest GSC day (Peec AI has data up to today).
+  win: (P) => { const toToday = P.e === SEO.DATA_END; return { cur: (d) => d >= P.s && (d <= P.e || toToday), prev: (d) => d >= P.ps && d <= P.pe }; },
+  add: (o, r) => { for (const k of ['vc', 'vt', 'mc', 'ps', 'pc', 'ss', 'sc']) o[k] = (o[k] || 0) + (+r[k] || 0); return o; },
+  vis: (o) => (o && o.vt ? (o.vc / o.vt) * 100 : null),
+  pos: (o) => (o && o.pc ? o.ps / o.pc : null),
+  sent: (o) => (o && o.sc ? o.ss / o.sc : null),
+  r1: (v) => (v == null ? null : SEO.r1(v)),
+  path: (u) => String(u || '').replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0] || '/',
+  short: (u) => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').split(/[?#]/)[0],
+};
+dash.calc('ai_src_brand_matrix', {
+  title: 'AI ranking matrix: brand × AI platform (Peec AI)',
+  description: 'Per brand and AI platform over the selected period: visibility = chats mentioning the brand ÷ all chats; average position in answers (1 = named first); sentiment 0–100; share of voice = the brand’s mentions ÷ all tracked brands’ mentions on that platform. Sample file until Peec AI is connected.',
+  inputs: ['peec_brand_daily', 'peec_brands', 'peec_channels', 'peec_ai_brand_matrix'],
+  fn: (daily, brands, channels, sample) => {
+    if (!PEEC.live(daily)) return sample.map((r) => ({ ...r, is_own: r.brand === 'G2G' ? 'yes' : 'no' }));
+    const W = PEEC.win(SEO.period(dash.params()));
+    const bn = new Map(brands.map((b) => [b.brand_id, b])), cn = new Map(channels.map((c) => [c.channel_id, c.platform]));
+    const m = new Map(), tot = new Map();
+    for (const r of daily) { if (!W.cur(r.date)) continue; const k = r.brand_id + '|' + r.channel_id; m.set(k, PEEC.add(m.get(k) || {}, r)); tot.set(r.channel_id, (tot.get(r.channel_id) || 0) + (+r.mc || 0)); }
+    return [...m].map(([k, o]) => { const [b, ch] = k.split('|'); const B = bn.get(b) || {};
+      return { brand: B.brand || b, is_own: B.is_own || 'no', model: cn.get(ch) || ch, visibility_pct: PEEC.r1(PEEC.vis(o)), avg_position: PEEC.r1(PEEC.pos(o)), sentiment: o.sc ? Math.round(PEEC.sent(o)) : null, share_of_voice_pct: tot.get(ch) ? PEEC.r1((o.mc / tot.get(ch)) * 100) : null }; })
+      .filter((r) => r.visibility_pct != null);
+  },
+});
+dash.calc('ai_src_platforms', {
+  title: 'Own-brand AI visibility per platform (Peec AI)',
+  description: 'Per AI platform: your brand’s visibility in the selected and comparison periods, citations of your own pages, distinct own URLs cited, and brand mentions. Sample file until Peec AI is connected.',
+  inputs: ['peec_brand_daily', 'peec_own_citations_daily', 'peec_brands', 'peec_channels', 'peec_ai_platforms'],
+  fn: (daily, cites, brands, channels, sample) => {
+    if (!PEEC.live(daily)) return sample;
+    const W = PEEC.win(SEO.period(dash.params()));
+    const own = new Set(brands.filter((b) => b.is_own === 'yes').map((b) => b.brand_id)); const cn = new Map(channels.map((c) => [c.channel_id, c.platform]));
+    const m = new Map(); const get = (ch) => { if (!m.has(ch)) m.set(ch, { c: {}, p: {}, cit: 0, pcit: 0, urls: new Set() }); return m.get(ch); };
+    for (const r of daily) { if (!own.has(r.brand_id)) continue; if (W.cur(r.date)) PEEC.add(get(r.channel_id).c, r); else if (W.prev(r.date)) PEEC.add(get(r.channel_id).p, r); }
+    for (const r of cites) { const n = +r.citations || 0; if (W.cur(r.date)) { const o = get(r.channel_id); o.cit += n; if (n > 0) o.urls.add(PEEC.short(r.url)); } else if (W.prev(r.date)) get(r.channel_id).pcit += n; }
+    return [...m].filter(([, o]) => o.c.vt || o.p.vt).map(([ch, o]) => ({ platform: cn.get(ch) || ch, visibility_pct: PEEC.r1(PEEC.vis(o.c)), prev_visibility_pct: PEEC.r1(PEEC.vis(o.p)), citations: o.cit, prev_citations: o.pcit, cited_urls: o.urls.size, brand_mentions: o.c.mc || 0 }))
+      .sort((a, b) => (b.visibility_pct ?? -1) - (a.visibility_pct ?? -1));
+  },
+});
+dash.calc('ai_src_citations', {
+  title: 'Citations of your own pages per AI platform (Peec AI)',
+  description: 'How often each of your URLs was cited as a source, per AI platform, in the selected vs comparison period. Sample file until Peec AI is connected.',
+  inputs: ['peec_own_citations_daily', 'peec_channels', 'peec_ai_citations'],
+  fn: (cites, channels, sample) => {
+    if (!PEEC.live(cites)) return sample;
+    const W = PEEC.win(SEO.period(dash.params())); const cn = new Map(channels.map((c) => [c.channel_id, c.platform]));
+    const m = new Map();
+    for (const r of cites) { const w = W.cur(r.date) ? 'f' : W.prev(r.date) ? 'p' : null; if (!w) continue; const k = r.channel_id + '|' + PEEC.short(r.url); const o = m.get(k) || { f: 0, p: 0 }; o[w] += +r.citations || 0; m.set(k, o); }
+    return [...m].filter(([, o]) => o.f || o.p).map(([k, o]) => { const i = k.indexOf('|'); return { platform: cn.get(k.slice(0, i)) || k.slice(0, i), citation_url: k.slice(i + 1), frequency: o.f, prev_frequency: o.p }; });
+  },
+});
+dash.calc('ai_src_visibility_weekly', {
+  title: 'Weekly AI visibility: your brand and the leading competitors (Peec AI)',
+  description: 'Visibility across all AI platforms per Thursday–Wednesday week, for the last 13 weeks of Peec AI data: your brand plus the 4 competitors with the highest visibility. Sample file until Peec AI is connected.',
+  inputs: ['peec_brand_daily', 'peec_brands', 'peec_ai_visibility_weekly'],
+  fn: (daily, brands, sample) => {
+    if (!PEEC.live(daily)) return sample.map((r) => ({ ...r, is_own: r.brand === 'G2G' ? 'yes' : 'no' }));
+    const bn = new Map(brands.map((b) => [b.brand_id, b]));
+    const wk = (d) => { const dow = new Date(d + 'T00:00:00Z').getUTCDay(); return SEO.addDays(d, -((dow - 4 + 7) % 7)); };
+    let last = ''; for (const r of daily) if (r.date > last) last = r.date;
+    const first = SEO.addDays(wk(last), -7 * 12);
+    const m = new Map(), tot = new Map();
+    for (const r of daily) { if (r.date < first) continue; const k = r.brand_id + '|' + wk(r.date); m.set(k, PEEC.add(m.get(k) || {}, r)); tot.set(r.brand_id, PEEC.add(tot.get(r.brand_id) || {}, r)); }
+    const comps = [...tot].filter(([b]) => (bn.get(b) || {}).is_own !== 'yes').sort((a, b) => (PEEC.vis(b[1]) || 0) - (PEEC.vis(a[1]) || 0)).slice(0, 4).map(([b]) => b);
+    const keep = new Set(brands.filter((b) => b.is_own === 'yes').map((b) => b.brand_id).concat(comps));
+    return [...m].filter(([k]) => keep.has(k.split('|')[0])).map(([k, o]) => { const [b, w] = k.split('|'); const B = bn.get(b) || {}; return { week_start: w, brand: B.brand || b, is_own: B.is_own || 'no', visibility_pct: PEEC.r1(PEEC.vis(o)) }; });
+  },
+});
+// Per prompt: own visibility (current, comparison), position, sentiment, mentions; top competitor and top brand; own citations, the most-cited own URL and platform; competitor citations.
+dash.calc('ai_src_prompt_stats', {
+  title: 'Per-prompt AI figures (Peec AI)',
+  description: 'For each Peec AI prompt in the selected period: your visibility, position, sentiment and citations, the comparison-period visibility and position, the competitor and brand with the highest visibility, the own URL and AI platform with the most citations, and competitor citations. Empty until Peec AI is connected.',
+  inputs: ['peec_prompt_brand_daily', 'peec_own_citations_daily', 'peec_competitor_citations_daily', 'peec_brands', 'peec_channels', 'peec_prompts'],
+  fn: (pb, cites, ccites, brands, channels, prompts) => {
+    if (!PEEC.live(pb)) return [];
+    const W = PEEC.win(SEO.period(dash.params()));
+    const bn = new Map(brands.map((b) => [b.brand_id, b])), cn = new Map(channels.map((c) => [c.channel_id, c.platform]));
+    const S = new Map(); const get = (p) => { if (!S.has(p)) S.set(p, { own: {}, pown: {}, brands: new Map(), cit: 0, urls: new Map(), plats: new Map(), ccit: 0 }); return S.get(p); };
+    for (const r of pb) {
+      const cur = W.cur(r.date); if (!cur && !W.prev(r.date)) continue;
+      const o = get(r.prompt_id); const isOwn = (bn.get(r.brand_id) || {}).is_own === 'yes';
+      if (isOwn) PEEC.add(cur ? o.own : o.pown, r);
+      if (cur) o.brands.set(r.brand_id, PEEC.add(o.brands.get(r.brand_id) || {}, r));
+    }
+    for (const r of cites) { if (!W.cur(r.date)) continue; const n = +r.citations || 0; if (!n) continue; const o = get(r.prompt_id); o.cit += n; const u = PEEC.path(r.url); o.urls.set(u, (o.urls.get(u) || 0) + n); o.plats.set(r.channel_id, (o.plats.get(r.channel_id) || 0) + n); }
+    for (const r of ccites) if (W.cur(r.date)) get(r.prompt_id).ccit += +r.citations || 0;
+    const top = (m) => { let k = null, v = -1; for (const [a, b] of m) if (b > v) { k = a; v = b; } return k; };
+    return prompts.map((p) => {
+      const o = S.get(p.prompt_id); if (!o) return null;
+      // Brand with most visibility on the prompt (own counted for top_brand, not for top_competitor); vt is the same for every brand of a prompt and day.
+      const vis = new Map([...o.brands].map(([b, x]) => [b, x.vc || 0]));
+      const comp = new Map([...vis].filter(([b, v]) => v > 0 && (bn.get(b) || {}).is_own !== 'yes'));
+      const tb = top(new Map([...vis].filter(([, v]) => v > 0))), tc = top(comp);
+      return { prompt_id: p.prompt_id, prompt: p.prompt, topic: p.topic || (p.tags || '').split(' | ')[0] || '', is_brand_prompt: p.is_brand_prompt,
+        visibility_pct: PEEC.r1(PEEC.vis(o.own)), prev_visibility_pct: PEEC.r1(PEEC.vis(o.pown)), position: PEEC.r1(PEEC.pos(o.own)), prev_position: PEEC.r1(PEEC.pos(o.pown)),
+        sentiment: o.own.sc ? Math.round(PEEC.sent(o.own)) : null, mentions: o.own.mc || 0, citations: o.cit, competitor_citations: o.ccit,
+        top_url: top(o.urls) || '', top_platform: o.plats.size ? cn.get(top(o.plats)) || top(o.plats) : '',
+        top_competitor: tc ? (bn.get(tc) || {}).brand || tc : '', top_brand: tb ? (bn.get(tb) || {}).brand || tb : '' };
+    }).filter(Boolean);
+  },
+});
+dash.calc('ai_src_prompts', {
+  title: 'Tracked AI prompts with landing page and keyword',
+  description: 'Each Peec AI prompt with data in the period: landing page = your URL cited most for it; keyword = the Final Tier List Main Keyword of that URL that shares most words with the prompt; your visibility now and in the comparison period, citations, whether you and competitors were cited, the top competitor and platform. Sample file until Peec AI is connected.',
+  inputs: ['ai_src_prompt_stats', 'main_keyword_assignments', 'peec_ai_prompts'],
+  fn: (stats, mka, sample) => {
+    if (!stats || !stats.length) return sample;
+    const kws = d3.group(mka, (m) => m.landing_page);
+    const words = (s) => new Set(String(s).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1));
+    return stats.filter((s) => s.visibility_pct != null || s.prev_visibility_pct != null || s.citations).map((s) => {
+      const list = kws.get(s.top_url) || []; const pw = words(s.prompt); let kw = '', best = -1;
+      for (const m of list) { const n = [...words(m.main_keyword)].filter((w) => pw.has(w)).length; if (n > best) { best = n; kw = m.main_keyword; } }
+      return { prompt: s.prompt, keyword: kw, landing_page: s.top_url, ai_visibility_pct: s.visibility_pct ?? 0, prev_ai_visibility_pct: s.prev_visibility_pct ?? s.visibility_pct ?? 0, citations: s.citations, g2g_cited: s.citations > 0 ? 'yes' : 'no', competitor_cited: s.competitor_citations > 0 ? 'yes' : 'no', top_competitor: s.top_competitor, top_platform: s.top_platform };
+    });
+  },
+});
+dash.calc('ai_src_brand_prompts', {
+  title: 'Brand prompts (Peec AI)',
+  description: 'Prompts about your brand: the Peec AI tag named in PEEC_BRAND_PROMPT_TAG, or else prompts that contain your brand name. Your mention, position, visibility now and in the comparison period, citation, the brand with the highest visibility, and sentiment. Sample file until Peec AI is connected.',
+  inputs: ['ai_src_prompt_stats', 'peec_ai_brand_prompts'],
+  fn: (stats, sample) => {
+    if (!stats || !stats.length) return sample;
+    return stats.filter((s) => s.is_brand_prompt === 'yes' && (s.visibility_pct != null || s.prev_visibility_pct != null)).map((s) => ({
+      prompt: s.prompt, prompt_type: s.topic || '—', top_platform: s.top_platform, g2g_mentioned: s.mentions > 0 ? 'yes' : 'no', g2g_position: s.position, prev_g2g_position: s.prev_position,
+      visibility_pct: s.visibility_pct ?? 0, prev_visibility_pct: s.prev_visibility_pct ?? s.visibility_pct ?? 0, g2g_cited: s.citations > 0 ? 'yes' : 'no', top_brand: s.top_brand, sentiment: s.sentiment }));
   },
 });
 
@@ -247,8 +381,8 @@ dash.calc('revenue_daily', {
 dash.calc('combined_table', {
   title: 'Cross-source landing page table',
   description: 'Per parent landing page: GSC clicks and impression-weighted position, GA4 revenue (normalised), mean Peec AI visibility of prompts mapped to the page, SEMrush referring domains, and open technical issues linked to the page.',
-  inputs: ['gsc_page_daily', 'gsc_query_page_daily', 'ga4_landing_revenue_daily', 'peec_ai_prompts', 'semrush_page_backlinks', 'technical_issues', 'technical_issue_urls'],
-  fn: (gsc_page_daily, gsc_query_page_daily, ga4_landing_revenue_daily, peec_ai_prompts, semrush_page_backlinks, technical_issues, technical_issue_urls) => {
+  inputs: ['gsc_page_daily', 'gsc_query_page_daily', 'ga4_landing_revenue_daily', 'ai_src_prompts', 'semrush_page_backlinks', 'technical_issues', 'technical_issue_urls'],
+  fn: (gsc_page_daily, gsc_query_page_daily, ga4_landing_revenue_daily, ai_src_prompts, semrush_page_backlinks, technical_issues, technical_issue_urls) => {
     const p = dash.params(); const P = SEO.period(p);
     const pg = SEO.aggPages(gsc_page_daily, P);
     const rev = SEO.aggRevenue(ga4_landing_revenue_daily, P);
@@ -259,7 +393,7 @@ dash.calc('combined_table', {
       if (a.pi > 0 && a.ppos != null) { o.pw += a.pi; o.ps += a.ppos * a.pi; }
       pos.set(a.landing_page, o);
     }
-    const ai = d3.rollup(peec_ai_prompts, (v) => ({ vis: d3.mean(v, (x) => +x.ai_visibility_pct), cit: d3.sum(v, (x) => +x.citations) }), (x) => x.landing_page);
+    const ai = d3.rollup(ai_src_prompts, (v) => ({ vis: d3.mean(v, (x) => +x.ai_visibility_pct), cit: d3.sum(v, (x) => +x.citations) }), (x) => x.landing_page);
     const bl = new Map(semrush_page_backlinks.map((x) => [x.landing_page, x]));
     const openIds = new Set(technical_issues.filter((x) => x.status !== 'Resolved').map((x) => x.issue_id));
     const alerts = d3.rollup(technical_issue_urls.filter((x) => openIds.has(x.issue_id)), (v) => v.length, (x) => x.landing_page);
@@ -308,18 +442,18 @@ dash.calc('combined_analysis', {
 dash.calc('ai_kpis', {
   title: 'AI visibility KPIs',
   description: 'Mean Peec AI visibility over platforms; total citations; prompts with a G2G citation out of all tracked prompts; distinct cited URLs; G2G AI-referral users in the latest week vs the week before.',
-  inputs: ['peec_ai_platforms', 'peec_ai_prompts', 'peec_ai_citations', 'weekly_ai_sources'],
-  fn: (peec_ai_platforms, peec_ai_prompts, peec_ai_citations, weekly_ai_sources) => {
-    const vis = d3.mean(peec_ai_platforms, (x) => +x.visibility_pct), pvis = d3.mean(peec_ai_platforms, (x) => +x.prev_visibility_pct);
-    const cit = d3.sum(peec_ai_platforms, (x) => +x.citations), pcit = d3.sum(peec_ai_platforms, (x) => +x.prev_citations);
+  inputs: ['ai_src_platforms', 'ai_src_prompts', 'ai_src_citations', 'weekly_ai_sources'],
+  fn: (ai_src_platforms, ai_src_prompts, ai_src_citations, weekly_ai_sources) => {
+    const vis = d3.mean(ai_src_platforms, (x) => +x.visibility_pct), pvis = d3.mean(ai_src_platforms, (x) => +x.prev_visibility_pct);
+    const cit = d3.sum(ai_src_platforms, (x) => +x.citations), pcit = d3.sum(ai_src_platforms, (x) => +x.prev_citations);
     const weeks = [...new Set(weekly_ai_sources.map((x) => x.week_start))].sort();
     const g = (w) => d3.sum(weekly_ai_sources.filter((x) => x.brand === 'G2G' && x.week_start === w), (x) => +x.users);
     const u1 = g(weeks[weeks.length - 1]), u0 = g(weeks[weeks.length - 2]);
     return [
       { key: 'visibility', value: SEO.r1(vis), prev: SEO.r1(pvis), change: SEO.r1(vis - pvis) },
       { key: 'citations', value: cit, prev: pcit, change: SEO.pct(cit, pcit) },
-      { key: 'prompts_cited', value: peec_ai_prompts.filter((x) => x.g2g_cited === 'yes').length, prev: peec_ai_prompts.length, change: null },
-      { key: 'cited_pages', value: new Set(peec_ai_citations.map((x) => x.citation_url)).size, prev: null, change: null },
+      { key: 'prompts_cited', value: ai_src_prompts.filter((x) => x.g2g_cited === 'yes').length, prev: ai_src_prompts.length, change: null },
+      { key: 'cited_pages', value: new Set(ai_src_citations.map((x) => x.citation_url)).size, prev: null, change: null },
       { key: 'referral_users', value: u1, prev: u0, change: SEO.pct(u1, u0) },
     ];
   },
@@ -327,10 +461,10 @@ dash.calc('ai_kpis', {
 dash.calc('ai_table', {
   title: 'SEO ranking vs AI visibility',
   description: 'Each tracked prompt with the GSC position of its keyword on its landing page in the selected period, and a signal: rank ≤5 with visibility <15%, visibility ≥25% with rank >8, competitor-only citation, or visibility down 5+ points.',
-  inputs: ['peec_ai_prompts', 'gsc_query_page_daily'],
-  fn: (peec_ai_prompts, gsc_query_page_daily) => {
+  inputs: ['ai_src_prompts', 'gsc_query_page_daily'],
+  fn: (ai_src_prompts, gsc_query_page_daily) => {
     const P = SEO.period(dash.params()); const pairs = SEO.aggPairs(gsc_query_page_daily, P);
-    return peec_ai_prompts.map((x) => {
+    return ai_src_prompts.map((x) => {
       const a = pairs.get(x.keyword + '\u0001' + x.landing_page) || {};
       const v = +x.ai_visibility_pct, pv = +x.prev_ai_visibility_pct, pos = a.pos ?? null;
       let s = 'Aligned', lvl = 'flat';
@@ -346,14 +480,14 @@ dash.calc('ai_table', {
 dash.calc('ai_platforms', {
   title: 'AI visibility by platform',
   description: 'Peec AI visibility, citations and mentions per platform, with the change in visibility in percentage points.',
-  inputs: ['peec_ai_platforms'],
-  fn: (peec_ai_platforms) => peec_ai_platforms.map((x) => ({ platform: x.platform, visibility_pct: +x.visibility_pct, change_pp: SEO.r1(+x.visibility_pct - +x.prev_visibility_pct), citations: +x.citations, cited_urls: +x.cited_urls, brand_mentions: +x.brand_mentions })),
+  inputs: ['ai_src_platforms'],
+  fn: (ai_src_platforms) => ai_src_platforms.map((x) => ({ platform: x.platform, visibility_pct: +x.visibility_pct, change_pp: SEO.r1(+x.visibility_pct - +x.prev_visibility_pct), citations: +x.citations, cited_urls: +x.cited_urls, brand_mentions: +x.brand_mentions })),
 });
 dash.calc('ai_citation_changes', {
   title: 'Citation URL frequency changes',
   description: 'Peec AI citation frequency per platform and URL, with the change vs the previous period.',
-  inputs: ['peec_ai_citations'],
-  fn: (peec_ai_citations) => peec_ai_citations.map((x) => ({ platform: x.platform, citation_url: x.citation_url, frequency: +x.frequency, change: +x.frequency - +x.prev_frequency })).sort((a, b) => b.frequency - a.frequency),
+  inputs: ['ai_src_citations'],
+  fn: (ai_src_citations) => ai_src_citations.map((x) => ({ platform: x.platform, citation_url: x.citation_url, frequency: +x.frequency, change: +x.frequency - +x.prev_frequency })).sort((a, b) => b.frequency - a.frequency),
 });
 
 // ---------- 7. Off-page
@@ -488,8 +622,8 @@ dash.calc('weekly_ai', {
 dash.calc('ai_brand_prompts', {
   title: 'Brand prompts with content opportunity',
   description: 'Peec AI brand prompts. Opportunity: not mentioned → create content to earn a mention; mentioned but not cited → publish a citable page; G2G placed 3rd or lower → strengthen comparison content; visibility down 5+ points → refresh; else holding.',
-  inputs: ['peec_ai_brand_prompts'],
-  fn: (peec_ai_brand_prompts) => peec_ai_brand_prompts.map((x) => {
+  inputs: ['ai_src_brand_prompts'],
+  fn: (ai_src_brand_prompts) => ai_src_brand_prompts.map((x) => {
     const pos = x.g2g_position === '' || x.g2g_position == null ? null : +x.g2g_position;
     const v = +x.visibility_pct, pv = +x.prev_visibility_pct;
     let o = 'Holding', r = 5, lvl = 'good';

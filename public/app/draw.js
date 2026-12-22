@@ -550,14 +550,15 @@ dash.draw('ai-table', (tb) => {
     { f: 'signal', render: (r, td) => td.append(pill(r.signal, toneOf[r.signal_level])) }]);
 });
 dash.draw('ai-legend', (host) => {
-  const d = dash.data('peec_ai_visibility_weekly'); if (d.status !== 'ok') { host.replaceChildren(); return; }
+  const d = dash.data('ai_src_visibility_weekly'); if (d.status !== 'ok') { host.replaceChildren(); return; }
   const brands = [...new Set(d.data.map((r) => r.brand))];
   host.replaceChildren(...brands.map((b, i) => { const s = el('span'); const sw = el('i', 'g-sw'); sw.style.borderColor = dash.colors[i % dash.colors.length]; s.append(sw, document.createTextNode(b)); return s; }));
 });
 dash.draw('ai-trend', (host) => {
-  const d = dash.data('peec_ai_visibility_weekly'); if (failed(host, d)) return;
+  const d = dash.data('ai_src_visibility_weekly'); if (failed(host, d)) return;
   host.replaceChildren();
   const brands = [...new Set(d.data.map((r) => r.brand))]; const weeks = [...new Set(d.data.map((r) => r.week_start))].sort();
+  const ownB = new Set(d.data.filter((r) => r.is_own === 'yes').map((r) => r.brand));
   const W = Math.max(260, host.clientWidth), H = 240, m = { t: 10, r: 12, b: 26, l: 36 };
   const max = d3.max(d.data, (r) => +r.visibility_pct) * 1.1;
   const y = d3.scaleLinear().domain([0, max]).nice(5);
@@ -569,7 +570,7 @@ dash.draw('ai-trend', (host) => {
   const val = new Map(d.data.map((r) => [r.brand + '|' + r.week_start, +r.visibility_pct]));
   brands.forEach((b, bi) => {
     const pts = weeks.map((w, i) => [x(i), val.has(b + '|' + w) ? y(val.get(b + '|' + w)) : null]);
-    svg.append('path').attr('d', d3.line().defined((p) => p[1] != null)(pts)).style('fill', 'none').style('stroke', dash.colors[bi % dash.colors.length]).style('stroke-width', b === 'G2G' ? 2.5 : 1.5);
+    svg.append('path').attr('d', d3.line().defined((p) => p[1] != null)(pts)).style('fill', 'none').style('stroke', dash.colors[bi % dash.colors.length]).style('stroke-width', ownB.has(b) ? 2.5 : 1.5);
   });
   const tip = tipBox(host); const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
   svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
@@ -586,7 +587,7 @@ dash.draw('ai-cit', (tb) => {
   fillTable(tb, d.data, [{ f: 'platform' }, urlCell('citation_url'), { f: 'frequency', fmt: 'num', n: 1 }, chgCell('change', 'up', 'signed')]);
 });
 dash.draw('ai-gap', (tb) => {
-  const d = dash.data('peec_ai_prompts'); if (statusMsg(tb, d, 4)) return;
+  const d = dash.data('ai_src_prompts'); if (statusMsg(tb, d, 4)) return;
   fillTable(tb, d.data.filter((r) => r.g2g_cited === 'no' && r.competitor_cited === 'yes'), [{ f: 'prompt' }, { f: 'top_competitor' }, { f: 'top_platform' }, { f: 'ai_visibility_pct', n: 1, render: (r, td) => { td.textContent = SEO.fmt(+r.ai_visibility_pct, 'p1'); } }], { empty: 'G2G is cited wherever a competitor is.' });
 });
 // ================= 7. Off-page
@@ -784,24 +785,24 @@ document.querySelectorAll('#bm-metric [data-bm]').forEach((b) => b.addEventListe
 }));
 const bmModels = (rows) => [...new Set(rows.map((r) => r.model))];
 dash.draw('bm-head', (thead) => {
-  const d = dash.data('peec_ai_brand_matrix'); const models = d.status === 'ok' ? bmModels(d.data) : [];
+  const d = dash.data('ai_src_brand_matrix'); const models = d.status === 'ok' ? bmModels(d.data) : [];
   const tr = el('tr'); tr.append(el('th', null, 'Brand'));
   models.forEach((m) => { const th = el('th', 'n', m); th.style.textAlign = 'center'; tr.append(th); });
   thead.replaceChildren(tr);
 });
 dash.draw('bm-body', (tb) => {
-  const d = dash.data('peec_ai_brand_matrix'); if (statusMsg(tb, d, 8)) return;
-  const f = S.bmMetric, cfg = BM[f]; const models = bmModels(d.data);
+  const d = dash.data('ai_src_brand_matrix'); if (statusMsg(tb, d, 8)) return;
+  const f = S.bmMetric, cfg = BM[f]; const models = bmModels(d.data); const ownB = new Set(d.data.filter((r) => r.is_own === 'yes').map((r) => r.brand));
   const val = new Map(d.data.map((r) => [r.brand + '|' + r.model, +r[f]]));
   const brands = [...d3.rollup(d.data, (v) => d3.mean(v, (r) => +r.visibility_pct), (r) => r.brand)].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
   const vals = [...val.values()]; const lo = d3.min(vals), hi = d3.max(vals);
   const strength = (v) => { if (hi === lo) return 0.5; const t = (v - lo) / (hi - lo); return cfg.better === 'low' ? 1 - t : t; };
   const frag = document.createDocumentFragment();
   for (const b of brands) {
-    const tr = el('tr', b === 'G2G' ? 'g-me' : ''); tr.append(el('td', null, b));
+    const tr = el('tr', ownB.has(b) ? 'g-me' : ''); tr.append(el('td', null, b));
     for (const m of models) {
       const v = val.get(b + '|' + m); const td = el('td', 'g-cell');
-      td.setAttribute('data-source', 'peec_ai_brand_matrix'); td.setAttribute('data-field', f); td.setAttribute('data-where', 'brand=' + SEO.enc(b) + '&model=' + SEO.enc(m));
+      td.setAttribute('data-source', 'ai_src_brand_matrix'); td.setAttribute('data-field', f); td.setAttribute('data-where', 'brand=' + SEO.enc(b) + '&model=' + SEO.enc(m));
       td.textContent = SEO.fmt(v, cfg.fmt);
       if (v != null && isFinite(v)) { const p = Math.round(8 + strength(v) * 62); td.style.background = 'color-mix(in srgb, ' + dash.colors[0] + ' ' + p + '%, transparent)'; }
       tr.append(td);

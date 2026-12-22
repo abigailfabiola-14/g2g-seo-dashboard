@@ -370,8 +370,8 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     <div class="g-grid-2">
       <div class="g-card" id="ai-trend-card" data-embeddable>
         <h3 class="g-h3">Historical visibility, last 13 weeks</h3>
-        <div class="g-legend" data-draw="ai-legend" data-source="peec_ai_visibility_weekly"></div>
-        <div class="g-chart" data-draw="ai-trend" data-source="peec_ai_visibility_weekly"></div>
+        <div class="g-legend" data-draw="ai-legend" data-source="ai_src_visibility_weekly"></div>
+        <div class="g-chart" data-draw="ai-trend" data-source="ai_src_visibility_weekly"></div>
       </div>
       <div class="g-card" id="ai-platforms-card" data-embeddable>
         <h3 class="g-h3">By AI platform</h3>
@@ -391,7 +391,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
       </div>
       <div class="g-card" id="ai-gap-card" data-embeddable>
         <h3 class="g-h3">Prompts where competitors are cited but G2G is not</h3>
-        <div class="g-tw"><table class="g-t" data-source="peec_ai_prompts" data-row-key="prompt">
+        <div class="g-tw"><table class="g-t" data-source="ai_src_prompts" data-row-key="prompt">
           <thead><tr><th data-field="prompt">Prompt</th><th data-field="top_competitor">Competitor cited</th><th data-field="top_platform">Platform</th><th class="n" data-field="ai_visibility_pct">G2G visibility</th></tr></thead>
           <tbody data-draw="ai-gap"></tbody>
         </table></div>
@@ -399,7 +399,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     </div>
     <div class="g-card" id="ai-brand-ranking" data-embeddable>
       <div class="g-card-head">
-        <div><h3 class="g-h3">AI ranking for brand mentions · Peec AI</h3><p class="g-purpose">Brands by AI model on tracked brand prompts. Darker cells are stronger; for position, lower (named earlier) is stronger.</p></div>
+        <div><h3 class="g-h3">AI ranking for brand mentions · Peec AI</h3><p class="g-purpose">Brands by AI platform across the tracked prompts in the selected period. Darker cells are stronger; for position, lower (named earlier) is stronger.</p></div>
         <div class="g-btn-row" id="bm-metric" role="group" aria-label="Matrix metric">
           <button type="button" class="g-btn g-on" data-bm="visibility_pct">Visibility</button>
           <button type="button" class="g-btn" data-bm="sentiment">Sentiment</button>
@@ -407,8 +407,8 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
           <button type="button" class="g-btn" data-bm="share_of_voice_pct">Share of Voice</button>
         </div>
       </div>
-      <div class="g-tw"><table class="g-t g-matrix" data-source="peec_ai_brand_matrix">
-        <thead data-draw="bm-head" data-source="peec_ai_brand_matrix"></thead>
+      <div class="g-tw"><table class="g-t g-matrix" data-source="ai_src_brand_matrix">
+        <thead data-draw="bm-head" data-source="ai_src_brand_matrix"></thead>
         <tbody data-draw="bm-body"></tbody>
       </table></div>
     </div>

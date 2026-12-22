@@ -2,7 +2,7 @@
 // Runs every connected source, then rebuilds site_daily.csv and writes _sync.json (read by the dashboard).
 // Usage: node sync/run-all.js            (daily: refreshes the last SYNC_REFRESH_DAYS days)
 //        node sync/run-all.js --full     (re-downloads the whole history window)
-//        node sync/run-all.js gsc        (one source only: tierlist, gsc, ga4 or dataforseo)
+//        node sync/run-all.js gsc        (one source only: tierlist, gsc, ga4, peec or dataforseo)
 const fs = require('fs');
 const path = require('path');
 const L = require('./lib');
@@ -10,6 +10,7 @@ const L = require('./lib');
 const SOURCES = { gsc: require('./gsc'), ga4: require('./ga4') };
 const DFS = require('./dataforseo');
 const TIER = require('./tierlist');
+const PEEC = require('./peec');
 // Sources whose dates set the dashboard's date range. DataForSEO only starts building history with its first run.
 const RANGE_SOURCES = ['gsc', 'ga4'];
 
@@ -58,6 +59,11 @@ function buildSiteDaily() {
       console.error('[' + name + '] FAILED: ' + e.message);
       status.sources[name] = { ...(status.sources[name] || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() };
     }
+  }
+  if (PEEC.configured() && (!only.length || only.includes('peec'))) {
+    const t0 = Date.now();
+    try { L.log('— PEEC AI —'); const r = await PEEC.run({ full }); status.sources.peec = { status: 'ok', synced_at: new Date().toISOString(), ...r, seconds: Math.round((Date.now() - t0) / 1000) }; ok++; }
+    catch (e) { failed++; console.error('[peec] FAILED (keeping the last copy): ' + e.message); status.sources.peec = { ...(status.sources.peec || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
   }
   if (dfsPosted) {
     const t0 = Date.now();
