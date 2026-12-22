@@ -110,13 +110,12 @@ window.SEO = (function () {
     return m;
   }
   // A keyword's position: DataForSEO where it has checks, GSC average position where it doesn't yet.
-  // Movement comes from DataForSEO only when both periods have checks; otherwise from GSC.
+  // Movement = the shown comparison position − the shown current position.
   function blendPos(dfs, gsc) {
     dfs = dfs || {}; gsc = gsc || {};
     const pos = dfs.pos ?? gsc.pos ?? null, ppos = dfs.ppos ?? gsc.ppos ?? null;
-    const dm = dfs.pos != null && dfs.ppos != null, gm = gsc.pos != null && gsc.ppos != null;
     return { pos, ppos, pos_src: dfs.pos != null ? 'DataForSEO' : gsc.pos != null ? 'GSC' : null, ppos_src: dfs.ppos != null ? 'DataForSEO' : gsc.ppos != null ? 'GSC' : null,
-      mov: dm ? dfs.mov : gm ? gsc.mov : null, mov_src: dm ? 'DataForSEO' : gm ? 'GSC' : null };
+      mov: pos != null && ppos != null ? r1(ppos - pos) : null };
   }
   // Several sources → one label.
   const srcLabel = (list) => { const s = [...new Set(list.filter(Boolean))]; return s.length === 0 ? null : s.length === 1 ? s[0] : 'Mixed'; };
@@ -225,11 +224,12 @@ dash.loader('ga4_landing_revenue_daily', {
   }
 });
 dash.loader('ga4_partner_referrals_daily', {
-  description: 'Expands the file (one sessions array per landing page, starting at "start") into one row per day and landing page.',
+  description: 'Expands the file (one sessions array per landing page + utm_source, starting at "start") into one row per day, landing page and source.',
   fn: ({ answer }) => {
     const d0 = Date.parse(answer.start + 'T00:00:00Z'); const data = [];
-    for (const s of answer.series) for (let i = 0; i < answer.days; i++) data.push({ date: new Date(d0 + i * 864e5).toISOString().slice(0, 10), landing_page: s.landing_page, sessions: s.sessions[i] });
-    return { data, columns: ['date', 'landing_page', 'sessions'], meta: (answer.meta || []).concat(answer.filter ? [{ label: 'GA4 filter', value: answer.filter }] : []) };
+    const dates = []; for (let i = 0; i < answer.days; i++) dates.push(new Date(d0 + i * 864e5).toISOString().slice(0, 10));
+    for (const s of answer.series) for (let i = 0; i < answer.days; i++) if (s.sessions[i]) data.push({ date: dates[i], landing_page: s.landing_page, source: s.source || '', sessions: s.sessions[i] });
+    return { data, columns: ['date', 'landing_page', 'source', 'sessions'], meta: (answer.meta || []).concat(answer.filter ? [{ label: 'GA4 filter', value: answer.filter }] : []) };
   }
 });
 dash.loader('dataforseo_rank_daily', {

@@ -89,7 +89,7 @@ const chgCell = (f, good, fmt = 'pct') => ({ f, n: 1, render: (r, td) => { td.te
 // A position with a small note when it comes from GSC (DataForSEO has no checks yet) or from both.
 const posCell = (f, srcF) => ({ f, n: 1, render: (r, td) => {
   td.textContent = SEO.fmt(r[f], 'pos'); const s = r[srcF];
-  if (r[f] != null && s && s !== 'DataForSEO') { const t = el('div', 'g-src', s === 'Mixed' ? 'DataForSEO + GSC' : 'GSC'); t.title = s === 'Mixed' ? 'Some keywords from DataForSEO, the rest from GSC average position (no DataForSEO checks yet)' : 'GSC average position: DataForSEO has no checks for this yet'; td.append(t); }
+  if (r[f] != null && s === 'GSC') { const t = el('div', 'g-src', 'GSC'); t.title = 'GSC average position: DataForSEO has no checks for this yet'; td.append(t); }
 } });
 const urlCell = (f) => ({ f, cls: 'g-url', render: (r, td) => { td.textContent = r[f] == null || r[f] === '' ? '—' : r[f]; } });
 const linkCell = (f) => ({ f, cls: 'g-url', render: (r, td) => {
@@ -165,8 +165,65 @@ SEO.lineChart = function (host, rows, o) {
     .on('pointerleave', () => { tip.hidden = true; guide.style('display', 'none'); dot.style('display', 'none'); });
 };
 
+// Two metrics on one chart, each with its comparison line; a left and a right axis; lines shown or hidden by toggle buttons.
+// series: [{ key, label, fmt, tick, invert, color }] (first on the left axis, second on the right); on: Set of visible line ids (key, 'prev_' + key).
+SEO.comboChart = function (host, rows, series, on, o = {}) {
+  host.replaceChildren();
+  const vis = series.map((s, i) => ({ ...s, i, cur: on.has(s.key), prev: on.has('prev_' + s.key) })).filter((s) => s.cur || s.prev);
+  if (!vis.length) return empty(host, 'All lines are hidden. Turn one on with the buttons above.');
+  const valsOf = (s) => rows.flatMap((r) => [s.cur ? r[s.key] : null, s.prev ? r['prev_' + s.key] : null]).filter((v) => v != null && isFinite(v));
+  if (!rows.length || !vis.some((s) => valsOf(s).length)) return empty(host, 'No data for this selection.');
+  const W = Math.max(260, host.clientWidth), H = o.height || 240, m = { t: 10, r: 12, b: 26, l: 40 };
+  const svg = d3.select(host).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', o.label || vis.map((s) => s.label).join(' and '));
+  const axes = vis.map((s, n) => {
+    const vals = valsOf(s); const y = d3.scaleLinear();
+    const lo = vals.length ? d3.min(vals) : 0, hi = vals.length ? d3.max(vals) : 1;
+    if (s.invert) { const pad = Math.max(0.3, (hi - lo) * 0.1); y.domain([hi + pad, Math.max(1, lo - pad)]); } else y.domain([0, (hi || 1) * 1.06]);
+    y.nice(5); const ticks = y.ticks(5);
+    return { s, y, ticks, side: n === 0 ? 'l' : 'r', w: measureTicks(svg, ticks.map(s.tick)) + 10 };
+  });
+  m.l = axes[0].w; if (axes[1]) m.r = axes[1].w;
+  axes.forEach((a) => a.y.range([H - m.b, m.t]));
+  const x = d3.scaleLinear().domain([0, Math.max(1, rows.length - 1)]).range([m.l, W - m.r]);
+  for (const a of axes) for (const t of a.ticks) {
+    if (a.side === 'l') svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', a.y(t)).attr('y2', a.y(t)).style('stroke', 'var(--cds-chart-grid)');
+    svg.append('text').attr('x', a.side === 'l' ? m.l - 6 : W - m.r + 6).attr('y', a.y(t)).attr('dy', '0.32em').attr('text-anchor', a.side === 'l' ? 'end' : 'start').style('fill', axes.length > 1 ? a.s.color : null).text(a.s.tick(t));
+  }
+  xTicks(svg, rows, x, H, m.b, W, (r) => SEO.fmt(r.date, 'dshort'));
+  for (const a of axes) {
+    const line = (f) => d3.line().defined((r) => r[f] != null).x((r, i) => x(i)).y((r) => a.y(r[f]));
+    if (a.s.prev) svg.append('path').datum(rows).attr('d', line('prev_' + a.s.key)).style('fill', 'none').style('stroke', a.s.color).style('opacity', 0.55).style('stroke-width', 1.5).style('stroke-dasharray', '4 3');
+    if (a.s.cur) svg.append('path').datum(rows).attr('d', line(a.s.key)).style('fill', 'none').style('stroke', a.s.color).style('stroke-width', 2);
+  }
+  const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
+  const tip = tipBox(host);
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+    .on('pointermove', (ev) => {
+      const [mx, my] = d3.pointer(ev); const i = Math.max(0, Math.min(rows.length - 1, Math.round(x.invert(mx)))); const r = rows[i];
+      guide.attr('x1', x(i)).attr('x2', x(i)).style('display', null);
+      const lines = [];
+      if (vis.some((s) => s.cur)) lines.push([SEO.fmt(r.date, 'date'), ''], ...vis.filter((s) => s.cur).map((s) => [s.label, SEO.fmt(r[s.key], s.fmt)]));
+      if (vis.some((s) => s.prev)) lines.push([SEO.fmt(r.prev_date, 'date'), '(comparison)'], ...vis.filter((s) => s.prev).map((s) => [s.label, SEO.fmt(r['prev_' + s.key], s.fmt)]));
+      tipLines(tip, lines); tip.hidden = false; placeTip(tip, host, x(i), my);
+    })
+    .on('pointerleave', () => { tip.hidden = true; guide.style('display', 'none'); });
+};
+// Toggle buttons for a combo chart: <div data-lines="name"> with <button data-line="id">; the swatch takes the series colour.
+S.lines = {};
+function lineToggles(name, defaults, redraw) {
+  S.lines[name] = new Set(defaults);
+  document.querySelectorAll('[data-lines="' + name + '"] [data-line]').forEach((b) => {
+    b.classList.toggle('g-on', S.lines[name].has(b.dataset.line)); b.setAttribute('aria-pressed', S.lines[name].has(b.dataset.line) ? 'true' : 'false');
+    b.addEventListener('click', () => {
+      const s = S.lines[name]; if (s.has(b.dataset.line)) s.delete(b.dataset.line); else s.add(b.dataset.line);
+      b.classList.toggle('g-on', s.has(b.dataset.line)); b.setAttribute('aria-pressed', s.has(b.dataset.line) ? 'true' : 'false'); dash.draw(redraw);
+    });
+  });
+}
+dash.draw('swl', (node) => { const c = dash.colors[+node.dataset.i || 0]; if (node.classList.contains('g-sw-dash')) node.style.borderColor = c; else node.style.borderColor = c; });
+
 // ---------- Tabs, links, print
-const TABS = ['overview', 'keypages', 'keywords', 'revenue', 'combined', 'ai', 'offpage', 'technical', 'actions', 'weekly'];
+const TABS = ['overview', 'keypages', 'keywords', 'revenue', 'ai', 'offpage', 'technical', 'combined', 'actions', 'weekly'];
 function openTab(id, keepLink) {
   document.querySelectorAll('.g-sec').forEach((s) => { s.hidden = s.id !== id; });
   document.querySelectorAll('.g-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false'));
@@ -227,7 +284,7 @@ document.querySelectorAll('[data-days]').forEach((b) => b.addEventListener('clic
 syncPeriod();
 
 // ---------- Section filters (stored as page filters so the calculations rerun)
-const FDEF = { kp: { kp_q: '', kp_mode: 'contains', kp_logic: 'and', kp_q2: '', kp_mode2: 'contains', kp_sel: '' },
+const FDEF = { kp: { kp_q: '', kp_mode: 'contains', kp_logic: 'and', kp_q2: '', kp_mode2: 'contains', kp_tier: '', kp_sel: '' },
   kw: { kw_q: '', kw_mode: 'contains', kw_url: '', kw_url_mode: 'contains', kw_page: '', kw_vmin: '', kw_vmax: '', kw_pmin: '', kw_pmax: '', kw_sel: '' },
   rv: { rv_q: '', rv_mode: 'contains', rv_logic: 'and', rv_q2: '', rv_mode2: 'contains', rv_sel: '' },
   cb: { cb_q: '', cb_mode: 'contains', cb_logic: 'and', cb_q2: '', cb_mode2: 'contains' },
@@ -348,16 +405,26 @@ dash.draw('ov-events', (tb) => {
 
 // ================= 2. Keypages
 dash.draw('kp-chart-label', (n) => { const p = dash.params(); n.textContent = p.kp_sel ? p.kp_sel : (p.kp_q || p.kp_q2) ? 'filtered priority pages' : 'all priority pages'; });
+lineToggles('kp', ['clicks', 'prev_clicks', 'impressions', 'prev_impressions'], 'kp-chart');
 dash.draw('kp-chart', (host) => {
   const d = dash.data('keypages_daily'); if (failed(host, d)) return;
-  SEO.lineChart(host, d.data, { cur: 'clicks', prev: 'prev_clicks', fmt: 'num', tick: (v) => SEO.short(v), anomaly: 'anomaly_clicks', label: 'Daily GSC clicks for selected landing pages' });
+  SEO.comboChart(host, d.data, [
+    { key: 'clicks', label: 'Clicks', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[0] },
+    { key: 'impressions', label: 'Impressions', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[1] },
+  ], S.lines.kp, { label: 'Daily GSC clicks and impressions for the selected landing pages' });
+});
+dash.draw('kp-tier-sel', (sel) => {
+  const d = dash.data('main_keyword_assignments');
+  const tiers = d.status === 'ok' ? [...new Set(d.data.map((r) => r.tier).filter(Boolean))].sort() : [];
+  sel.replaceChildren(new Option('All tiers', ''), ...tiers.map((t) => new Option(t, t)), new Option('Not in tier list', 'none'));
+  sel.value = dash.params().kp_tier || '';
 });
 function goToKeyword(kw, url) {
   dash.setParams({ ...FDEF.kw, kw_q: kw, kw_mode: 'exact', kw_url: url, kw_url_mode: 'exact', kw_sel: kw + '||' + url });
   syncInputs(); openTab('keywords');
 }
 dash.draw('kp-table', (tb) => {
-  const d = dash.data('keypages_table'); if (statusMsg(tb, d, 13)) return;
+  const d = dash.data('keypages_table'); if (statusMsg(tb, d, 12)) return;
   const kd = dash.data('keypages_keywords');
   const sel = dash.params().kp_sel;
   const rows = sorted('kp-table', S.sort['kp-table'] ? d.data : d.data.slice().sort((a, b) => b.clicks - a.clicks || b.main_keywords - a.main_keywords));
@@ -366,7 +433,7 @@ dash.draw('kp-table', (tb) => {
     { f: 'tier', render: (r, td) => { if (r.tier) td.append(pill(r.tier, 'g-tier')); else td.textContent = '—'; } },
     { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('change_pct', 'up'),
     { f: 'impressions', fmt: 'num', n: 1 }, { f: 'prev_impressions', fmt: 'num', n: 1 }, chgCell('impressions_change_pct', 'up'),
-    posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'), { f: 'main_keywords', fmt: 'num', n: 1 },
+    posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'),
     { f: 'status', render: (r, td) => td.append(pill(r.status, r.status === 'Improving' ? 'g-good' : r.status === 'Declining' ? 'g-bad' : 'g-flat')) },
   ], {
     rowClass: (r) => 'g-click' + (r.landing_page === sel ? ' g-sel' : ''),
@@ -385,18 +452,18 @@ dash.draw('kp-table', (tb) => {
     },
     after: (r) => {
       if (!r.main_keywords || !S.expanded.has(r.landing_page)) return null;
-      const tr = el('tr', 'g-sub'); const td = el('td'); td.colSpan = 13; tr.append(td);
+      const tr = el('tr', 'g-sub'); const td = el('td'); td.colSpan = 12; tr.append(td);
       if (kd.status !== 'ok') { td.append(el('p', 'g-empty', kd.status === 'loading' ? 'Loading Main Keywords…' : 'Main Keywords could not load.')); return tr; }
       const kws = kd.data.filter((k) => k.landing_page === r.landing_page);
       const t = el('table', 'g-t'); t.setAttribute('data-source', 'keypages_keywords'); t.setAttribute('data-row-key', 'landing_page,main_keyword');
       const head = el('tr');
-      [['main_keyword', 'Main Keyword', 0], ['clicks', 'GSC Clicks', 1], ['prev_clicks', 'Comparison', 1], ['clicks_change_pct', 'Δ', 1], ['impressions', 'Impressions', 1], ['prev_impressions', 'Comparison', 1], ['impressions_change_pct', 'Δ', 1], ['avg_position', 'Avg Position', 1], ['prev_position', 'Comparison', 1], ['movement', 'Movement', 1], ['search_volume', 'Search Volume (SEMrush)', 1]].forEach(([f, l, n]) => { const th = el('th', n ? 'n' : '', l); th.setAttribute('data-field', f); head.append(th); });
+      [['main_keyword', 'Main Keyword', 0], ['clicks', 'GSC Clicks', 1], ['prev_clicks', 'Comparison', 1], ['clicks_change_pct', 'Δ', 1], ['impressions', 'Impressions', 1], ['prev_impressions', 'Comparison', 1], ['impressions_change_pct', 'Δ', 1], ['avg_position', 'Avg Position', 1], ['prev_position', 'Comparison', 1], ['movement', 'Movement', 1]].forEach(([f, l, n]) => { const th = el('th', n ? 'n' : '', l); th.setAttribute('data-field', f); head.append(th); });
       const th = el('thead'); th.append(head); const body = el('tbody'); t.append(th, body);
       fillTable(body, kws, [
         { f: 'main_keyword', render: (k, c) => { const b = el('button', 'g-link', k.main_keyword); b.type = 'button'; b.title = 'Open in Keyword Rankings'; b.onclick = (e) => { e.stopPropagation(); goToKeyword(k.main_keyword, k.landing_page); }; c.append(b); } },
         { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'),
         { f: 'impressions', fmt: 'num', n: 1 }, { f: 'prev_impressions', fmt: 'num', n: 1 }, chgCell('impressions_change_pct', 'up'),
-        posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'), { f: 'search_volume', fmt: 'num', n: 1 },
+        posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'),
       ], { empty: 'No Main Keywords assigned to this URL.' });
       td.append(t); td.addEventListener('click', (e) => e.stopPropagation());
       return tr;
@@ -411,23 +478,31 @@ dash.draw('kw-page-sel', (sel) => {
   sel.replaceChildren(new Option('All landing pages', ''), ...pages.map((u) => new Option(u, u)));
   sel.value = dash.params().kw_page || '';
 });
-dash.draw('kw-chart-label', (n) => { const d = dash.data('keyword_daily'); const r = d.status === 'ok' && d.data[0]; n.textContent = r ? '“' + r.query + '” on ' + r.landing_page : '—'; });
+dash.draw('kw-chart-label', (n) => {
+  const d = dash.data('keyword_daily'); const r = d.status === 'ok' && d.data[0];
+  n.textContent = !r ? '—' : r.query ? '“' + r.query + '” on ' + r.landing_page : 'all ' + SEO.fmt(r.pairs, 'num') + ' keyword–URL pairs in the table';
+});
+lineToggles('kw', ['position', 'prev_position', 'impressions', 'prev_impressions'], 'kw-chart');
+document.querySelectorAll('#kw-all').forEach((b) => b.addEventListener('click', () => dash.setParams({ kw_sel: '' })));
 dash.draw('kw-chart', (host) => {
   const d = dash.data('keyword_daily'); if (failed(host, d)) return;
-  SEO.lineChart(host, d.data, { cur: 'position', prev: 'prev_position', fmt: 'pos', tick: (v) => v.toFixed(1), invert: true, label: 'Daily average position of the selected keyword and URL' });
+  SEO.comboChart(host, d.data, [
+    { key: 'position', label: 'Avg. position', fmt: 'pos', tick: (v) => v.toFixed(1), invert: true, color: dash.colors[0] },
+    { key: 'impressions', label: 'Impressions', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[1] },
+  ], S.lines.kw, { label: 'Daily average position and GSC impressions' });
 });
 dash.draw('kw-table', (tb) => {
-  const d = dash.data('keyword_table'); if (statusMsg(tb, d, 13)) return;
-  const kd = dash.data('keyword_daily'); const cur = kd.status === 'ok' && kd.data[0] ? kd.data[0].query + '||' + kd.data[0].landing_page : '';
+  const d = dash.data('keyword_table'); if (statusMsg(tb, d, 12)) return;
+  const cur = dash.params().kw_sel || '';
   fillTable(tb, sorted('kw-table', d.data), [
-    { f: 'query' }, urlCell('landing_page'), { f: 'search_volume', fmt: 'num', n: 1 },
+    { f: 'query' }, urlCell('landing_page'),
+    posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'),
     { f: 'impressions', fmt: 'num', n: 1 }, { f: 'prev_impressions', fmt: 'num', n: 1 }, chgCell('impressions_change_pct', 'up'),
     { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'),
-    posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'),
-    { f: 'status', render: (r, td) => td.append(pill(r.status, r.status === 'Improved' ? 'g-good' : r.status === 'Declined' ? 'g-bad' : 'g-flat')) },
+    { f: 'status', render: (r, td) => { if (r.status === '—') td.textContent = '—'; else td.append(pill(r.status, r.status === 'Improved' ? 'g-good' : r.status === 'Declined' ? 'g-bad' : 'g-flat')); } },
   ], {
     rowClass: (r) => 'g-click' + (r.query + '||' + r.landing_page === cur ? ' g-sel' : ''),
-    onRow: (tr, r) => { tr.addEventListener('click', () => { if (r.avg_position != null) dash.setParams({ kw_sel: r.query + '||' + r.landing_page }); }); },
+    onRow: (tr, r) => { tr.addEventListener('click', () => { const k = r.query + '||' + r.landing_page; dash.setParams({ kw_sel: dash.params().kw_sel === k ? '' : k }); }); },
   });
 });
 dash.draw('kw-analysis', (tb) => {
@@ -517,10 +592,22 @@ dash.draw('ai-gap', (tb) => {
 // ================= 7. Off-page
 let blStatus = '';
 document.querySelectorAll('#bl-status').forEach((s) => s.addEventListener('change', () => { blStatus = s.value; dash.draw('op-backlinks'); }));
-let blOrigin = '';
+let blOrigin = '', blQ = '';
 document.querySelectorAll('#bl-origin').forEach((x) => x.addEventListener('change', () => { blOrigin = x.value; dash.draw('op-backlinks'); }));
+document.querySelectorAll('#bl-q').forEach((x) => x.addEventListener('input', () => { blQ = x.value.trim().toLowerCase(); dash.draw('op-backlinks'); }));
+document.querySelectorAll('#bl-add-btn').forEach((b) => b.addEventListener('click', () => {
+  const det = document.getElementById('bl-add'); if (!det) return;
+  det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'center' }); const first = det.querySelector('input'); if (first) first.focus({ preventScroll: true });
+}));
+dash.draw('bl-origin-sel', (sel) => {
+  const d = dash.data('backlink_table');
+  const vals = d.status === 'ok' ? [...new Set(d.data.map((r) => r.source).filter(Boolean))].sort() : [];
+  if (blOrigin && !vals.includes(blOrigin)) vals.push(blOrigin);
+  sel.replaceChildren(new Option('All sources', ''), ...vals.map((v) => new Option(v, v)));
+  sel.value = blOrigin;
+});
 S.blEdit = null;
-const BL_OPTS = { link_type: ['dofollow', 'nofollow', 'sponsored', 'ugc'], status: ['Live', 'Pending', 'Lost', 'Nofollow changed'], toxicity: ['Low', 'Medium', 'High'] };
+const BL_OPTS = { link_type: ['dofollow', 'nofollow', 'sponsored', 'ugc'], status: ['Live', 'Pending', 'Lost', 'Nofollow changed'] };
 async function blWrite(fn) {
   let ok = true;
   try { const db = await claude.use('db'); await fn(db); } catch (e) { ok = false; }
@@ -529,12 +616,13 @@ async function blWrite(fn) {
 }
 dash.draw('op-backlinks', (tb) => {
   const d = dash.data('backlink_table'); if (statusMsg(tb, d, 14)) return;
-  const rows = d.data.filter((r) => (!blStatus || r.status === blStatus) && (!blOrigin || r.origin === blOrigin));
+  const rows = d.data.filter((r) => (!blStatus || r.status === blStatus) && (!blOrigin || r.source === blOrigin) && (!blQ || String(r.placement_url || '').toLowerCase().includes(blQ)));
   const editing = (r) => S.blEdit === r.link_id;
   const inputs = {};
   const field = (f, kind) => ({ f, cls: f.endsWith('url') ? 'g-url' : '', render: (r, td) => {
     if (!editing(r)) {
       if (f === 'status') { td.append(pill(r.status, r.status === 'Live' ? 'g-good' : r.status === 'Lost' ? 'g-bad' : 'g-warnc')); return; }
+      if (f === 'source') { td.append(pill(r.source, r.origin === 'Manual' ? 'g-good' : r.edited ? 'g-warnc' : 'g-flat')); return; }
       td.textContent = f === 'acquired' ? (r.acquired ? SEO.fmt(r.acquired, 'date') : '—') : (r[f] == null || r[f] === '' ? '—' : r[f]);
       return;
     }
@@ -542,20 +630,21 @@ dash.draw('op-backlinks', (tb) => {
     if (BL_OPTS[f]) { inp = el('select', 'dash-select'); BL_OPTS[f].forEach((o) => inp.append(new Option(o, o))); if (r[f] && !BL_OPTS[f].includes(r[f])) inp.append(new Option(r[f], r[f])); }
     else { inp = el('input', 'g-in'); if (kind) inp.type = kind; }
     inp.value = r[f] == null ? '' : r[f]; inp.setAttribute('aria-label', f.replace(/_/g, ' '));
+    if (f === 'source' && r.source === r.origin) inp.placeholder = r.origin; // keep the default unless the team types a label
     inp.addEventListener('click', (e) => e.stopPropagation());
     inputs[f] = inp; td.append(inp);
   } });
   fillTable(tb, sorted('op-backlinks', S.sort['op-backlinks'] ? rows : rows.slice().sort((a, b) => (String(a.acquired || '') < String(b.acquired || '') ? 1 : -1))), [
-    { f: 'referring_domain' }, field('target_url'), { f: 'referral_sessions', fmt: 'num', n: 1 }, chgCell('referral_change_pct', 'up'),
-    field('link_type'), field('status'), field('acquired', 'date'), field('placement_url'), field('anchor_text'),
-    { f: 'authority_score', fmt: 'num', n: 1 }, field('toxicity'), field('notes'),
-    { f: 'origin', render: (r, td) => td.append(pill(r.origin, r.origin === 'Manual' ? 'g-good' : r.edited ? 'g-warnc' : 'g-flat')) },
+    { f: 'referring_domain' }, field('target_url'), field('anchor_text'), field('utm_source'), { f: 'referral_sessions', fmt: 'num', n: 1 }, chgCell('referral_change_pct', 'up'),
+    field('link_type'), field('status'), field('acquired', 'date'), field('placement_url'),
+    { f: 'authority_score', fmt: 'num', n: 1 }, field('notes'), field('source'),
     { f: '', render: (r, td) => {
       const btn = (label, on, fn) => { const b = el('button', 'g-btn' + (on ? ' g-on' : ''), label); b.type = 'button'; b.style.marginRight = '4px'; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); td.append(b); };
       td.style.whiteSpace = 'nowrap';
       if (!editing(r)) { btn('Edit', false, () => { S.blEdit = r.link_id; dash.draw('op-backlinks'); }); return; }
       btn('Save', true, async () => {
         const v = {}; for (const [f, inp] of Object.entries(inputs)) v[f] = inp.value.trim();
+        if (v.source === r.origin) v.source = '';
         const ok = await blWrite((db) => (r.origin === 'Manual' ? db.doc('data/team/manual_backlinks/' + r.doc_id).update(v) : db.doc('data/team/backlink_edits/' + r.link_id).set(v)));
         if (ok) { S.blEdit = null; dash.draw('op-backlinks'); }
       });
@@ -568,7 +657,7 @@ dash.draw('op-backlinks', (tb) => {
 document.querySelectorAll('#form-backlink').forEach((f) => f.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const v = Object.fromEntries(new FormData(f).entries());
-  const row = { referring_domain: v.referring_domain.trim(), target_url: v.target_url.trim(), link_type: v.link_type, status: v.status, acquired: v.acquired || '', placement_url: (v.placement_url || '').trim(), anchor_text: (v.anchor_text || '').trim(), authority_score: v.authority_score || '', toxicity: v.toxicity, notes: (v.notes || '').trim(), created: new Date().toISOString().slice(0, 10) };
+  const row = { referring_domain: v.referring_domain.trim(), target_url: v.target_url.trim(), utm_source: (v.utm_source || '').trim(), source: (v.source || '').trim(), link_type: v.link_type, status: v.status, acquired: v.acquired || '', placement_url: (v.placement_url || '').trim(), anchor_text: (v.anchor_text || '').trim(), authority_score: v.authority_score || '', notes: (v.notes || '').trim(), created: new Date().toISOString().slice(0, 10) };
   if (await blWrite((db) => db.collection('data/team/manual_backlinks').add(row))) f.reset();
 }));
 // ================= 8. Technical
@@ -592,15 +681,15 @@ dash.draw('te-register', (tb) => {
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const shortId = (pre) => pre + '-' + Date.now().toString(36).slice(-5).toUpperCase();
 dash.draw('ac-findings', (tb) => {
-  const d = dash.data('findings_all'); if (statusMsg(tb, d, 9)) return;
+  const d = dash.data('findings_all'); if (statusMsg(tb, d, 8)) return;
   const prT = { Critical: 'g-bad', High: 'g-bad', Medium: 'g-warnc', Low: 'g-flat' };
-  fillTable(tb, sorted('ac-findings', d.data), [{ f: 'finding_id' }, { f: 'finding_date', fmt: 'date' }, { f: 'source_section' }, urlCell('affected'), { f: 'issue' }, { f: 'observation' }, { f: 'potential_cause' }, { f: 'investigation_notes' },
+  fillTable(tb, sorted('ac-findings', d.data), [{ f: 'finding_date', fmt: 'date' }, { f: 'source_section' }, urlCell('affected'), { f: 'issue' }, { f: 'observation' }, { f: 'potential_cause' }, { f: 'investigation_notes' },
     { f: 'priority', render: (r, td) => td.append(pill(r.priority, prT[r.priority])) }]);
 });
 dash.draw('finding-sel', (sel) => {
   const d = dash.data('findings_all'); const rows = d.status === 'ok' ? d.data : [];
   const keep = sel.value;
-  sel.replaceChildren(new Option('Choose a finding…', ''), ...rows.map((r) => new Option(r.finding_id + ' · ' + r.issue, r.finding_id)));
+  sel.replaceChildren(new Option('Choose a finding…', ''), ...rows.map((r) => new Option(SEO.fmt(r.finding_date, 'date') + ' · ' + r.issue, r.finding_id)));
   if (rows.some((r) => r.finding_id === keep)) sel.value = keep;
 });
 let acStatus = '';
@@ -612,12 +701,11 @@ async function teamWrite(fn, msgId) {
   return ok;
 }
 dash.draw('ac-actions', (tb) => {
-  const d = dash.data('actions_all'); if (statusMsg(tb, d, 9)) return;
+  const d = dash.data('actions_all'); if (statusMsg(tb, d, 8)) return;
   const rows = d.data.filter((r) => !acStatus || r.status === acStatus);
   const stT = { Completed: 'g-good', 'In Progress': 'g-warnc', 'Not Started': 'g-flat' };
   fillTable(tb, sorted('ac-actions', rows), [
-    { f: 'action_id', render: (r, td) => { td.append(document.createTextNode(r.action_id)); if (r.origin === 'file') td.append(el('div', 'g-flat', 'sample')); } },
-    { f: 'finding_issue', render: (r, td) => { const a = el('div', 'g-flat', r.finding_id + ' · ' + (r.finding_issue || 'finding not found')); td.append(a, el('div', null, r.action)); } },
+    { f: 'finding_issue', render: (r, td) => { const a = el('div', 'g-flat', (r.finding_issue || 'finding not found') + (r.origin === 'file' ? ' · sample' : '')); td.append(a, el('div', null, r.action)); } },
     { f: 'category' }, urlCell('landing_page'), { f: 'owner' },
     { f: 'implementation_date', render: (r, td) => { td.textContent = r.implementation_date ? SEO.fmt(r.implementation_date, 'date') : '—'; } },
     { f: 'follow_up_date', render: (r, td) => { td.textContent = r.follow_up_date ? SEO.fmt(r.follow_up_date, 'date') : '—'; } },
