@@ -213,13 +213,16 @@ SEO.comboChart = function (host, rows, series, on, o = {}) {
 };
 // Toggle buttons for a combo chart: <div data-lines="name"> with <button data-line="id">; the swatch takes the series colour.
 S.lines = {};
+// One button per metric: it shows or hides the metric's line and its comparison line (prev_<metric>) together.
 function lineToggles(name, defaults, redraw) {
-  S.lines[name] = new Set(defaults);
+  S.lines[name] = new Set(defaults.flatMap((k) => [k, 'prev_' + k]));
   document.querySelectorAll('[data-lines="' + name + '"] [data-line]').forEach((b) => {
-    b.classList.toggle('g-on', S.lines[name].has(b.dataset.line)); b.setAttribute('aria-pressed', S.lines[name].has(b.dataset.line) ? 'true' : 'false');
+    const k = b.dataset.line; const set = (on) => { b.classList.toggle('g-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+    set(S.lines[name].has(k));
     b.addEventListener('click', () => {
-      const s = S.lines[name]; if (s.has(b.dataset.line)) s.delete(b.dataset.line); else s.add(b.dataset.line);
-      b.classList.toggle('g-on', s.has(b.dataset.line)); b.setAttribute('aria-pressed', s.has(b.dataset.line) ? 'true' : 'false'); dash.draw(redraw);
+      const s = S.lines[name]; const on = !s.has(k);
+      for (const x of [k, 'prev_' + k]) { if (on) s.add(x); else s.delete(x); }
+      set(on); dash.draw(redraw);
     });
   });
 }

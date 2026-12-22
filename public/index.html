@@ -254,19 +254,15 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
 
     <div class="g-card" id="ov-perf" data-embeddable>
       <div class="g-card-head">
-        <div><h3 class="g-h3">Organic Search Performance</h3><p class="g-purpose">Daily, current period against the comparison period. Clicks from GSC, revenue from GA4, average position = mean DataForSEO rank of the Main Keywords (GSC average position of the Main Keywords on days with no DataForSEO checks). Red dots mark days more than 2.5 standard deviations from the trailing 28-day mean. Each line has its own axis: the first one shown on the left, the others on the right in matching colours; higher on the chart is a better position. Use the buttons to show or hide each line.</p></div>
+        <div><h3 class="g-h3">Organic Search Performance</h3><p class="g-purpose">Daily, current period against the comparison period. Clicks from GSC, revenue from GA4, average position = mean DataForSEO rank of the Main Keywords (GSC average position of the Main Keywords on days with no DataForSEO checks). Red dots mark days more than 2.5 standard deviations from the trailing 28-day mean. Each line has its own axis: the first one shown on the left, the others on the right in matching colours; higher on the chart is a better position. Each button shows or hides a metric with its comparison line (dashed).</p></div>
         <div class="g-btn-row" data-lines="ov" role="group" aria-label="Lines shown">
           <button type="button" class="g-btn" data-line="clicks"><i class="g-sw" data-draw="swl" data-i="0"></i>Clicks</button>
-          <button type="button" class="g-btn" data-line="prev_clicks"><i class="g-sw g-sw-dash" data-draw="swl" data-i="0"></i>Clicks · comparison</button>
           <button type="button" class="g-btn" data-line="impressions"><i class="g-sw" data-draw="swl" data-i="1"></i>Impressions</button>
-          <button type="button" class="g-btn" data-line="prev_impressions"><i class="g-sw g-sw-dash" data-draw="swl" data-i="1"></i>Impressions · comparison</button>
           <button type="button" class="g-btn" data-line="position"><i class="g-sw" data-draw="swl" data-i="2"></i>Avg. position</button>
-          <button type="button" class="g-btn" data-line="prev_position"><i class="g-sw g-sw-dash" data-draw="swl" data-i="2"></i>Position · comparison</button>
           <button type="button" class="g-btn" data-line="revenue"><i class="g-sw" data-draw="swl" data-i="3"></i>Revenue</button>
-          <button type="button" class="g-btn" data-line="prev_revenue"><i class="g-sw g-sw-dash" data-draw="swl" data-i="3"></i>Revenue · comparison</button>
         </div>
       </div>
-      <div class="g-legend"><span><i class="g-sw-dot" style="background:var(--cds-chart-status-critical)"></i>Anomaly (on the lines shown)</span></div>
+      <div class="g-legend"><span><i class="g-sw" style="border-color:var(--color-fg-muted)"></i>Selected period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--color-fg-muted)"></i>Comparison period</span><span><i class="g-sw-dot" style="background:var(--cds-chart-status-critical)"></i>Anomaly (on the lines shown)</span></div>
       <div class="g-chart" data-draw="ov-chart" data-source="overview_daily"></div>
     </div>
 
@@ -309,15 +305,13 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
       </div>
     </div>
     <div class="g-card" id="kp-perf" data-embeddable>
-      <div class="g-card-head"><div><h3 class="g-h3">Daily clicks, impressions &amp; avg. position · <span data-draw="kp-chart-label">—</span></h3><p class="g-purpose">Solid lines are the selected period, dashed lines the comparison period (off by default). Each line has its own axis: the first one shown on the left, the others on the right in matching colours. Avg. position = the Main Keywords’ DataForSEO rank (GSC position on days without a check); higher on the chart is better. Use the buttons to show or hide each line.</p></div>
+      <div class="g-card-head"><div><h3 class="g-h3">Daily clicks, impressions &amp; avg. position · <span data-draw="kp-chart-label">—</span></h3><p class="g-purpose">Solid lines are the selected period, dashed lines the comparison period. Each line has its own axis: the first one shown on the left, the others on the right in matching colours. Avg. position = the Main Keywords’ DataForSEO rank (GSC position on days without a check); higher on the chart is better. Each button shows or hides a metric with its comparison line (dashed).</p></div>
         <div class="g-btn-row" data-lines="kp" role="group" aria-label="Lines shown">
           <button type="button" class="g-btn" data-line="clicks"><i class="g-sw" data-draw="swl" data-i="0"></i>Clicks</button>
-          <button type="button" class="g-btn" data-line="prev_clicks"><i class="g-sw g-sw-dash" data-draw="swl" data-i="0"></i>Clicks · comparison</button>
           <button type="button" class="g-btn" data-line="impressions"><i class="g-sw" data-draw="swl" data-i="1"></i>Impressions</button>
-          <button type="button" class="g-btn" data-line="prev_impressions"><i class="g-sw g-sw-dash" data-draw="swl" data-i="1"></i>Impressions · comparison</button>
           <button type="button" class="g-btn" data-line="position"><i class="g-sw" data-draw="swl" data-i="2"></i>Avg. position</button>
-          <button type="button" class="g-btn" data-line="prev_position"><i class="g-sw g-sw-dash" data-draw="swl" data-i="2"></i>Position · comparison</button>
         </div></div>
+      <div class="g-legend"><span><i class="g-sw" style="border-color:var(--color-fg-muted)"></i>Selected period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--color-fg-muted)"></i>Comparison period</span></div>
       <div class="g-chart" data-draw="kp-chart" data-source="keypages_daily"></div>
     </div>
     <div class="g-card" id="kp-table-card" data-embeddable>
@@ -356,15 +350,13 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
     </div>
     <div class="g-card" id="kw-perf" data-embeddable>
       <div class="g-card-head"><div><h3 class="g-h3">Daily position, impressions &amp; clicks · <span data-draw="kw-chart-label">—</span></h3>
-        <p class="g-purpose">Shows all keyword–URL pairs in the table (impression-weighted average position, total impressions) until you click a row; click it again or <button type="button" class="g-link" id="kw-all">show all pairs</button> to go back. Each line has its own axis: the first one shown on the left, the others on the right in matching colours; higher on the chart is a better position. Dashed lines (off by default) are the comparison period.</p></div>
+        <p class="g-purpose">Shows all keyword–URL pairs in the table (impression-weighted average position, total impressions) until you click a row; click it again or <button type="button" class="g-link" id="kw-all">show all pairs</button> to go back. Each line has its own axis: the first one shown on the left, the others on the right in matching colours; higher on the chart is a better position. Dashed lines are the comparison period; each button shows or hides a metric with its comparison line.</p></div>
         <div class="g-btn-row" data-lines="kw" role="group" aria-label="Lines shown">
           <button type="button" class="g-btn" data-line="position"><i class="g-sw" data-draw="swl" data-i="0"></i>Avg. position</button>
-          <button type="button" class="g-btn" data-line="prev_position"><i class="g-sw g-sw-dash" data-draw="swl" data-i="0"></i>Position · comparison</button>
           <button type="button" class="g-btn" data-line="impressions"><i class="g-sw" data-draw="swl" data-i="1"></i>Impressions</button>
-          <button type="button" class="g-btn" data-line="prev_impressions"><i class="g-sw g-sw-dash" data-draw="swl" data-i="1"></i>Impressions · comparison</button>
           <button type="button" class="g-btn" data-line="clicks"><i class="g-sw" data-draw="swl" data-i="2"></i>Clicks</button>
-          <button type="button" class="g-btn" data-line="prev_clicks"><i class="g-sw g-sw-dash" data-draw="swl" data-i="2"></i>Clicks · comparison</button>
         </div></div>
+      <div class="g-legend"><span><i class="g-sw" style="border-color:var(--color-fg-muted)"></i>Selected period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--color-fg-muted)"></i>Comparison period</span></div>
       <div class="g-chart" data-draw="kw-chart" data-source="keyword_daily"></div>
     </div>
     <div class="g-card" id="kw-table-card" data-embeddable>
@@ -828,7 +820,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261223b"></script>
-<script src="app/start.js?v=20261223b"></script>
+<script src="app/runtime.js?v=20261223c"></script>
+<script src="app/start.js?v=20261223c"></script>
 </body>
 </html>
