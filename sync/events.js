@@ -11,7 +11,7 @@ const { getJSON } = require('./google');
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const STATUS_ORIGIN = 'https://status.search.google.com';
 const DEFAULT_RADAR = '16c0VFUcR6eAVM0F2tJbU193prQG9IRTkiDHIlKdiBQg';
-const COLS = ['event', 'category', 'announced', 'period_start', 'period_end', 'affected', 'source', 'origin'];
+const COLS = ['event', 'category', 'announced', 'period_start', 'period_end', 'when', 'affected', 'source', 'note', 'origin'];
 const CACHE = path.join(L.STORAGE_DIR, 'sync-cache');
 
 const googleOn = () => L.env('EVENTS_GOOGLE_STATUS', '1') !== '0';
@@ -31,17 +31,27 @@ function fromStatus(list, since) {
     const products = (x.affected_products || []).map((p) => p.title).filter(Boolean);
     const name = String(x.external_desc || x.service_name || 'Google Search incident').trim();
     const texts = (x.updates || []).concat(x.most_recent_update ? [x.most_recent_update] : []).map((u) => String(u.text || ''));
-    // "Released the December 2026 core update on December 2, 2026" — Google can post a release days after it started.
-    let start = begin;
+    // The incident opens when Google posts it, which can be a preannouncement weeks ahead ("Preannounced the January 2027
+    // core update") or a release notice days late ("Released the December 2026 core update on December 2, 2026").
+    // The release date in Google's text wins; a preannounced update without one covers the month in its name.
+    let start = begin, end = day(x.end), released = '', pre = false;
     for (const t of texts) {
       const m = t.match(/released\b[^.]*?\bon\s+([A-Z][a-z]+)\s+(\d{1,2}),\s+(\d{4})/i);
-      if (m && MONTHS[m[1].slice(0, 3).toLowerCase()] != null) { const d = ymd(+m[3], MONTHS[m[1].slice(0, 3).toLowerCase()], +m[2]); if (d < start) start = d; break; }
+      if (m && MONTHS[m[1].slice(0, 3).toLowerCase()] != null) { const d = ymd(+m[3], MONTHS[m[1].slice(0, 3).toLowerCase()], +m[2]); if (!released || d < released) released = d; }
+      if (/pre-?announc/i.test(t)) pre = true;
+    }
+    const named = name.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/i);
+    if (released) start = released;
+    else if (pre && named) {
+      const mo = MONTHS[named[1].slice(0, 3).toLowerCase()], y = +named[2];
+      start = ymd(y, mo, 1); if (!end) end = ymd(y, mo, new Date(Date.UTC(y, mo + 1, 0)).getUTCDate());
     }
     const ranking = products.includes('Ranking') || /update$/i.test(name);
     const category = /core update/i.test(name) ? 'Google Core Update' : /spam update/i.test(name) ? 'Google Spam Update'
       : ranking ? 'Google ranking update' : 'Google Search issue' + (products.length ? ' (' + products.join(', ') + ')' : '');
+    const tag = pre && !released ? ' · preannounced' : '';
     const uri = x.uri ? (/^https?:/.test(x.uri) ? x.uri : STATUS_ORIGIN + '/' + String(x.uri).replace(/^\//, '')) : STATUS_ORIGIN + '/';
-    out.push({ event: name, category, announced: begin, period_start: start, period_end: day(x.end), affected: 'Google Search' + (products.length ? ' · ' + products.join(', ') : '') + (ranking ? ' · all markets' : ''), source: uri, origin: 'google' });
+    out.push({ event: name, category: category + tag, announced: begin, period_start: start, period_end: end, affected: 'Google Search' + (products.length ? ' · ' + products.join(', ') : '') + (ranking ? ' · all markets' : ''), source: uri, origin: 'google' });
   }
   return out;
 }
@@ -80,6 +90,56 @@ function noteSource(note) {
   }
   return { url, announced };
 }
+// Fallback event text: the first sentence of the radar note, without the SEO to-dos and keyword lists.
+function shortText(t) {
+  let x = String(t || '').replace(/\s*\bKeywords?:.*$/i, '').trim();
+  const first = x.match(/^(.{20,}?[.!?])(\s|$)/); if (first) x = first[1];
+  x = x.replace(/\s*\((?:CONFIRMED|LIKELY|RUMOU?RED)\)/gi, '').replace(/[.;,\s]+$/, '');
+  return x.length > 140 ? x.slice(0, 137).replace(/\s+\S*$/, '') + '…' : x;
+}
+
+// ---------- Source headlines
+// The radar cell's source page is fetched once and its headline (og:title or <title>) becomes the event name.
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', hellip: '…' };
+const unent = (s) => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e.toLowerCase()] ?? m));
+const BAD_TITLE = /^(just a moment|attention required|access denied|forbidden|404|not found|page not found|error|403|security check|are you a robot|cloudflare|log ?in|sign ?in|home)\b/i;
+function headline(html, url) {
+  const meta = (p) => { const m = html.match(new RegExp('<meta[^>]+(?:property|name)=["\']' + p + '["\'][^>]*>', 'i')); const c = m && m[0].match(/content=["']([^"']*)["']/i); return c ? c[1] : ''; };
+  let t = meta('og:title') || meta('twitter:title') || ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
+  t = unent(t).replace(/\s+/g, ' ').trim();
+  // Drop a trailing site name: "Headline | Wowhead", "Headline - Path of Exile", "Headline – NoisyPixel".
+  const host = new URL(url).hostname.replace(/^www\./, '').split('.')[0].toLowerCase();
+  const parts = t.split(/\s+[|–—]\s+|\s+-\s+/);
+  if (parts.length > 1) { const last = parts[parts.length - 1]; if (last.length <= 30 || last.toLowerCase().replace(/\W/g, '').includes(host)) t = parts.slice(0, -1).join(' - '); }
+  if (t.length < 15 || t.length > 200 || BAD_TITLE.test(t)) return '';
+  return t;
+}
+async function fetchTitle(url) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const res = await fetch(url, { signal: ctl.signal, redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.8' } });
+    if (!res.ok || !/html/i.test(res.headers.get('content-type') || 'text/html')) return '';
+    const html = (await res.text()).slice(0, 400000);
+    return headline(html, url);
+  } catch (e) { return ''; } finally { clearTimeout(timer); }
+}
+async function addHeadlines(rows) {
+  const f = path.join(CACHE, 'events_titles.json'); let seen = {};
+  try { seen = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* first run */ }
+  const retryBefore = L.addDays(L.today(), -7);
+  const todo = [...new Set(rows.map((r) => r.source).filter((u) => /^https?:\/\//.test(u) && !/docs\.google\.com/.test(u)))]
+    .filter((u) => !seen[u] || (!seen[u].title && seen[u].at < retryBefore));
+  for (let i = 0; i < todo.length; i += 4) {
+    const batch = todo.slice(i, i + 4);
+    const got = await Promise.all(batch.map(fetchTitle));
+    batch.forEach((u, k) => { seen[u] = { title: got[k], at: L.today() }; });
+  }
+  fs.mkdirSync(CACHE, { recursive: true }); fs.writeFileSync(f, JSON.stringify(seen));
+  let n = 0;
+  for (const r of rows) { const t = seen[r.source] && seen[r.source].title; if (t) { r.event = t; n++; } }
+  return { headlines: n, fetched: todo.length };
+}
+
 const colName = (i) => { let s = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
 // grid: rows of cells { v: text, note }
 function fromRadar(grid, sheetUrl) {
@@ -99,12 +159,16 @@ function fromRadar(grid, sheetUrl) {
       const status = STATUS_WORDS.includes(first) ? first : '';
       if (!status) continue; // team-written cells stay in the sheet only
       const src = noteSource(row[c].note);
-      // The status word becomes the category; the rest (e.g. "Jan 13: Patch 11.1 goes live. Publish by Jan 6.") is the event.
-      const event = v.slice(first.length).replace(/^[\s:–-]+/, '').replace(/\s+/g, ' ').trim() || v;
+      // The status word becomes the category. A leading date ("Jan 6-19:", "since Dec 9:", "Jan 2027 (no day yet):") becomes
+      // the exact timing; the event text is replaced by the source page's headline at the end of the sync when it can be read.
+      const body = v.slice(first.length).replace(/^[\s:–-]+/, '').replace(/\s+/g, ' ').trim() || v;
+      const pm = body.match(/^([^:]{2,32}):\s+(.+)$/);
+      const when = pm && /\d|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|since|until|tba|tbc|soon|early|mid|late/i.test(pm[1]) ? pm[1].trim() : '';
+      const event = shortText(when ? pm[2] : body);
       out.push({
         event, category: 'Game news · ' + status.charAt(0) + status.slice(1).toLowerCase().replace('rumored', 'rumoured'),
-        announced: src.announced, period_start: w[0], period_end: w[1], affected: game || '—',
-        source: src.url || (sheetUrl + '&range=' + colName(c) + (r + 1)), origin: 'radar',
+        announced: src.announced, period_start: w[0], period_end: w[1], when, affected: game || '—',
+        source: src.url || (sheetUrl + '&range=' + colName(c) + (r + 1)), note: body, origin: 'radar',
       });
     }
   }
@@ -136,7 +200,11 @@ async function run() {
     catch (e) { errors.push(e.message); g = cache('events_google.json'); }
   }
   if (radarId()) {
-    try { const x = await radar(); r = cache('events_radar.json', x.rows); info.radar_items = r.length; info.radar_tab = x.title; L.log('Radar sheet "' + x.title + '":', r.length, 'week cells'); }
+    try {
+      const x = await radar(); const h = await addHeadlines(x.rows);
+      r = cache('events_radar.json', x.rows); info.radar_items = r.length; info.radar_tab = x.title; info.headlines = h.headlines;
+      L.log('Radar sheet "' + x.title + '":', r.length, 'radar cells,', h.headlines, 'with a source headline (' + h.fetched + ' pages read)');
+    }
     catch (e) { errors.push(e.message); r = cache('events_radar.json'); }
   }
   if (!g && !r) throw new Error(errors.join(' · ') || 'no event source configured');
@@ -145,4 +213,4 @@ async function run() {
   if (errors.length) { info.warning = errors.join(' · '); L.log('Events: kept the last copy for a failed part:', info.warning); }
   return { events: all.length, ...info };
 }
-module.exports = { run, configured, fromStatus, fromRadar, weekRange, noteSource };
+module.exports = { run, configured, fromStatus, fromRadar, weekRange, noteSource, headline, shortText };

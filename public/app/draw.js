@@ -26,6 +26,15 @@ dash.draw('chg', (node) => {
   node.textContent = SEO.fmt(v, node.dataset.fmt);
   node.className = 'g-chg ' + SEO.tone(v, node.dataset.good);
 });
+// "average position improved from 5.3 to 5.0" (lower is better)
+dash.draw('pos-lede', (node) => {
+  const d = dash.data('kpi_overview');
+  const r = d.status === 'ok' ? d.data.find((x) => x.key === 'position') : null;
+  if (!r || r.current == null) { node.textContent = 'average position —'; return; }
+  const c = SEO.fmt(r.current, 'pos'), p = r.previous == null ? null : SEO.fmt(r.previous, 'pos');
+  node.textContent = p == null ? 'average position ' + c : c === p ? 'average position held at ' + c
+    : 'average position ' + (r.current < r.previous ? 'improved' : 'worsened') + ' from ' + p + ' to ' + c;
+});
 dash.draw('dir', (node) => {
   const d = dash.data('kpi_overview');
   const r = d.status === 'ok' ? d.data.find((x) => x.key === node.dataset.key) : null;
@@ -434,8 +443,10 @@ dash.draw('ov-events', (tb) => {
   const rows = S.evAll ? d.data.slice().sort((a, b) => (hit(b) - hit(a)) || byStart(a, b))
     : d.data.filter(hit).sort(byStart).concat(d.data.filter(soon).sort((a, b) => -byStart(a, b)));
   document.querySelectorAll('#ev-all').forEach((b) => { b.textContent = S.evAll ? 'Show this period and the next 60 days' : 'Show all ' + d.data.length + ' events'; });
-  fillTable(tb, rows, [{ f: 'event' }, { f: 'category' }, { f: 'announced', render: (r, td) => { td.textContent = r.announced ? SEO.fmt(r.announced, 'date') : '—'; } },
-    { f: 'period_start', render: (r, td) => { td.textContent = SEO.fmt(r.period_start, 'dshort') + ' – ' + (r.period_end ? SEO.fmt(r.period_end, 'date') : 'ongoing'); } },
+  fillTable(tb, rows, [{ f: 'event', render: (r, td) => { td.textContent = r.event; if (r.note && r.note !== r.event) td.title = 'Radar note: ' + r.note; } }, { f: 'category' }, { f: 'announced', render: (r, td) => { td.textContent = r.announced ? SEO.fmt(r.announced, 'date') : '—'; } },
+    { f: 'period_start', render: (r, td) => { const range = SEO.fmt(r.period_start, 'dshort') + ' – ' + (r.period_end ? SEO.fmt(r.period_end, 'date') : 'ongoing');
+      // Radar items: the exact timing from the radar ("Jan 6-19", "since Dec 9"), with the sheet week on hover.
+      if (r.when) { td.textContent = r.when; td.title = 'Radar week: ' + range; } else td.textContent = range; } },
     { f: 'affected' }, linkCell('source')],
   { rowClass: (r) => (hit(r) ? 'g-row-hl' : ''), empty: 'No external events in or right after the selected period.' });
 });
