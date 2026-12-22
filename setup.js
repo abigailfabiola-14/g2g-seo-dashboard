@@ -39,7 +39,7 @@ function checks() {
     ['GA4_PROPERTY_ID', !!process.env.GA4_PROPERTY_ID, process.env.GA4_PROPERTY_ID || 'missing (GA4 will be skipped)'],
     ['Tier list sheet (TIER_LIST_SHEET_ID)', !!process.env.TIER_LIST_SHEET_ID, process.env.TIER_LIST_SHEET_ID ? 'tab "' + (process.env.TIER_LIST_TAB || 'Final Tier List') + '"' : 'missing (the tier list in the repo is used)'],
     ['DataForSEO login (DATAFORSEO_LOGIN / _PASSWORD)', !!(process.env.DATAFORSEO_LOGIN && process.env.DATAFORSEO_PASSWORD), process.env.DATAFORSEO_LOGIN ? 'set · ' + (process.env.DATAFORSEO_DEVICE || 'desktop') + ', location ' + (process.env.DATAFORSEO_LOCATION_CODE || '2840') : 'missing (DataForSEO will be skipped)'],
-    ['Signed-in Google account', !!login && /spreadsheets/.test(login.scope || ''), login ? (login.email || 'signed in') + ' · since ' + (login.saved_at || '').slice(0, 10) + (/spreadsheets/.test(login.scope || '') ? '' : ' · sign in again to allow Google Sheets') : 'not signed in yet'],
+    ['Signed-in Google account', !!login && /spreadsheets/.test(login.scope || '') && /drive\.file/.test(login.scope || ''), login ? (login.email || 'signed in') + ' · since ' + (login.saved_at || '').slice(0, 10) + (/spreadsheets/.test(login.scope || '') && /drive\.file/.test(login.scope || '') ? '' : ' · Disconnect and sign in again to allow Google Sheets and the rank history sheet') : 'not signed in yet'],
   ];
 }
 function statusPage(req, res, msg) {
@@ -55,6 +55,7 @@ ${msg ? `<div class="card ${msg.bad ? 'bad' : 'ok'}">${esc(msg.text)}</div>` : '
 <p class="muted">Redirect URI to register on the OAuth client: <code>${esc(redirectUri(req))}</code></p>
 ${ready ? `<a class="btn" href="/setup/google/start?key=${k}">Sign in with Google</a>` : '<p class="bad">Add GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in Coolify and redeploy first.</p>'}
 ${G.savedLogin() ? ` <form method="post" action="/setup/google/disconnect"><input type="hidden" name="key" value="${esc(KEY)}"><button class="sec" type="submit">Disconnect</button></form>` : ''}</div>
+${(() => { const rs = require('./sync/rank-sheet').state(); return rs && /^https:\/\//.test(rs.url || '') ? `<div class="card"><b>DataForSEO rank history sheet</b><p><a href="${esc(rs.url)}" target="_blank" rel="noopener">${esc(rs.url)}</a></p><p class="muted">Created in the signed-in account's Google Drive; share it from there.</p></div>` : ''; })()}
 <div class="card"><b>Last sync</b><table>${src}</table>
 <p><form method="post" action="/setup/google/sync"><input type="hidden" name="key" value="${esc(KEY)}"><button type="submit" ${running ? 'disabled' : ''}>${running ? 'Sync running…' : 'Run sync now'}</button></form>
 <form method="post" action="/setup/google/sync"><input type="hidden" name="key" value="${esc(KEY)}"><input type="hidden" name="full" value="1"><button class="sec" type="submit" ${running ? 'disabled' : ''}>Full re-download</button></form>
@@ -84,7 +85,7 @@ async function handle(req, res, url) {
     if (!r.ok || !j.refresh_token) return statusPage(req, res, { bad: true, text: 'Google did not return a long-term sign-in (' + (j.error_description || j.error || 'no refresh token') + '). Click Disconnect if shown, then sign in again.' });
     let email = ''; try { email = JSON.parse(Buffer.from(String(j.id_token).split('.')[1], 'base64url').toString()).email || ''; } catch (e) { /* no id token */ }
     const scopes = String(j.scope || '');
-    if (!scopes.includes('webmasters.readonly') || !scopes.includes('analytics.readonly') || !scopes.includes('spreadsheets.readonly')) return statusPage(req, res, { bad: true, text: 'Sign-in saved nothing: please tick all three on Google\'s screen (Search Console, Analytics and Google Sheets, all read-only).' });
+    if (!scopes.includes('webmasters.readonly') || !scopes.includes('analytics.readonly') || !scopes.includes('spreadsheets.readonly') || !scopes.includes('drive.file')) return statusPage(req, res, { bad: true, text: 'Sign-in saved nothing: please tick every permission on Google\'s screen (Search Console, Analytics and Google Sheets read-only, and access to the files this app creates).' });
     G.saveLogin({ refresh_token: j.refresh_token, email, scope: scopes, saved_at: new Date().toISOString() });
     res.writeHead(303, { Location: '/setup/google?key=' + encodeURIComponent(KEY) + '&done=1', 'Cache-Control': 'no-store' }); return res.end();
   }

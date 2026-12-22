@@ -9,7 +9,7 @@ const { env, STORAGE_DIR } = require('./lib');
 
 const TOKEN_FILE = path.join(STORAGE_DIR, 'google_oauth.json');
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/webmasters.readonly', 'https://www.googleapis.com/auth/analytics.readonly', 'https://www.googleapis.com/auth/spreadsheets.readonly'];
+const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/webmasters.readonly', 'https://www.googleapis.com/auth/analytics.readonly', 'https://www.googleapis.com/auth/spreadsheets.readonly', 'https://www.googleapis.com/auth/drive.file'];
 
 function savedLogin() {
   try { const j = JSON.parse(fs.readFileSync(TOKEN_FILE, 'utf8')); return j && j.refresh_token ? j : null; } catch (e) { return null; }

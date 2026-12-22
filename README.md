@@ -70,7 +70,7 @@ The `sync/` scripts pull Google Search Console and GA4 data into `/app/storage/d
 
 Redeploy after adding them.
 
-Optional: `SYNC_HISTORY_DAYS` (default 486, about 16 months, GSC's limit), `SYNC_REFRESH_DAYS` (7), `GSC_TOP_QUERIES_PER_PAGE` (50), `GA4_TOP_LANDING_PAGES` (300), `GA4_REVENUE_METRIC` (`totalRevenue`; or `purchaseRevenue`), `GA4_ORGANIC_CHANNEL` (`Organic Search`), `GA4_CHANNEL_DIMENSION` (`sessionDefaultChannelGroup`; set `sessionPrimaryChannelGroup` to match GA4's Traffic acquisition report when the property has its own primary channel group), `PARTNER_SOURCE` (`partner`), `PARTNER_MEDIUM` (`pb`), `GSC_LAG_DAYS` (2), `GA4_LAG_DAYS` (1). After changing a GA4 or GSC setting, run **Full re-download** once.
+Optional: `SYNC_HISTORY_DAYS` (default 486, about 16 months, GSC's limit), `SYNC_REFRESH_DAYS` (7), `GSC_TOP_QUERIES_PER_PAGE` (50), `GA4_TOP_LANDING_PAGES` (300), `GA4_REVENUE_METRIC` (`totalRevenue`; or `purchaseRevenue`), `GA4_ORGANIC_CHANNEL` (`Organic Search`), `GA4_CHANNEL_DIMENSION` (`sessionDefaultChannelGroup`; set `sessionPrimaryChannelGroup` to match GA4's Traffic acquisition report when the property has its own primary channel group), `PARTNER_SOURCE` (`partner`), `PARTNER_MEDIUM` (`pb`), `GSC_LAG_DAYS` (2), `GSC_DATA_STATE` (`final`; set `all` with `GSC_LAG_DAYS=1` to include GSC's fresh, not-yet-final days, which the next syncs correct), `GA4_LAG_DAYS` (1). The dashboard's date picker ends at the latest day both GSC and GA4 have (`final` GSC data is about 2–3 days behind). After changing a GA4 or GSC setting, run **Full re-download** once.
 
 ### 3. Sign in with the team Google account
 Open `https://<your-dashboard-domain>/setup/google?key=<GOOGLE_SETUP_KEY>` and click **Sign in with Google**. Use an account that can already see the GSC property and the GA4 property (any user role is enough; it only reads). Allow both permissions. The page then shows the signed-in account; click **Run sync now** for the first download.
@@ -110,9 +110,12 @@ Size limits: Keypages keeps the top `KEYPAGES_MAX_PAGES` (default 1000) `/catego
 
 ## Connecting DataForSEO (average position)
 
-`sync/dataforseo.js` checks Google's ranking for each Main Keyword once a day with the DataForSEO SERP API (Google Organic, standard queue) and records the rank of every g2g result in the top 100, with the URL that ranks. It runs as part of `node sync/run-all.js`: the checks are queued first, GSC and GA4 download while DataForSEO works, then the results are collected (usually within 5–20 minutes; any still queued are collected on the next run).
+`sync/dataforseo.js` checks Google's ranking for each Main Keyword with the DataForSEO SERP API: Tier 1 keywords every day, the others once every 7 days (`DATAFORSEO_DAILY_TIERS`, default `T1`; `DATAFORSEO_OTHER_EVERY_DAYS`, default 7). It uses the DataForSEO SERP API (Google Organic, standard queue) and records the rank of every g2g result in the top 100, with the URL that ranks. It runs as part of `node sync/run-all.js`: the checks are queued first, GSC and GA4 download while DataForSEO works, then the results are collected (usually within 5–20 minutes; any still queued are collected on the next run).
 
-DataForSEO has no stored daily history for your keywords, so the rank history starts on the first run and grows by one day per day. Because the dashboard's period ends at GSC's latest day (about 2 days ago), ranks appear in the dashboard from the second or third day.
+DataForSEO has no stored daily history for your keywords, so the rank history starts on the first run. Until a keyword has DataForSEO checks in a period, the dashboard shows its GSC average position instead, marked “GSC”. When the selected period ends on the latest day, checks made after it (up to today) are included, so the latest ranks show straight away.
+
+### Rank history in Google Sheets
+Every check is also added as a row to a Google Sheet, **G2G DataForSEO Rank History** (tab *Rank History*): date, keyword, tier, category, product, assigned URL, ranked URL, rank (blank when g2g isn't in the top N), device, location, depth. The sync creates the sheet in the signed-in account's Google Drive on its first run (with the history collected so far) and shows its link on `/setup/google`; share it from Drive. It uses the Google Sheets API you already enabled; it needs a fresh sign-in on `/setup/google` (Disconnect, then Sign in, and allow "See, edit, create and delete only the specific Google Drive files you use with this app"). If writing fails, the dashboard data is still saved and the rows are retried on the next run. Turn it off with `RANK_HISTORY_SHEET=off`; rename with `RANK_HISTORY_TITLE`.
 
 Coolify environment variables:
 
@@ -123,7 +126,7 @@ Coolify environment variables:
 
 Optional: `DATAFORSEO_LOCATION_CODE` (2840 = United States), `DATAFORSEO_LANGUAGE_CODE` (`en`), `DATAFORSEO_DEVICE` (`desktop` or `mobile`), `DATAFORSEO_DEPTH` (100 results), `DATAFORSEO_PRIORITY` (1 = standard; 2 = faster, costs double), `DATAFORSEO_WAIT_MINUTES` (20), `DATAFORSEO_TOP_GSC_QUERIES_PER_PAGE` (0; set e.g. 10 to also track each priority page's top GSC queries).
 
-Cost: each check with depth 100 is 10 SERP pages, about $0.006 in the standard queue. With the Final Tier List (about 300 Main Keywords) that is roughly $1.85 a day (about $55 a month); `DATAFORSEO_DEPTH=30` (ranks up to 30) cuts it to about $0.55 a day. The sync log shows your balance and each run's cost. Run only DataForSEO: `node sync/run-all.js dataforseo`.
+Cost: each check with depth 100 is 10 SERP pages, about $0.006 in the standard queue. With the current Final Tier List (105 Tier 1 keywords daily, 204 others weekly, about 4,080 checks a month) that is about $24.50 a month at depth 100, $12.25 at depth 50. The sync log shows your balance and each run's cost. Run only DataForSEO: `node sync/run-all.js dataforseo`.
 
 ## Replacing the sample data
 

@@ -95,12 +95,13 @@ window.SEO = (function () {
     return m;
   }
   // DataForSEO daily ranks averaged per keyword + ranked URL over the current and comparison periods.
+  // When the period ends on the latest GSC day, checks made after it (up to today) count too, so the latest ranks show.
   function aggRanks(rows, P) {
-    const m = new Map();
+    const m = new Map(); const toToday = P.e === DATA_END;
     for (const x of rows) {
       if (x.rank == null) continue;
       const d = x.date; let w;
-      if (d >= P.s && d <= P.e) w = 'c'; else if (d >= P.ps && d <= P.pe) w = 'p'; else continue;
+      if (d >= P.s && (d <= P.e || toToday)) w = 'c'; else if (d >= P.ps && d <= P.pe) w = 'p'; else continue;
       const k = x.keyword + '\u0001' + x.landing_page;
       let a = m.get(k); if (!a) { a = { keyword: x.keyword, landing_page: x.landing_page, cs: 0, cn: 0, ps: 0, pn: 0 }; m.set(k, a); }
       a[w + 's'] += x.rank; a[w + 'n']++;
@@ -108,6 +109,17 @@ window.SEO = (function () {
     for (const a of m.values()) { a.pos = a.cn ? r1(a.cs / a.cn) : null; a.ppos = a.pn ? r1(a.ps / a.pn) : null; a.mov = a.pos != null && a.ppos != null ? r1(a.ppos - a.pos) : null; }
     return m;
   }
+  // A keyword's position: DataForSEO where it has checks, GSC average position where it doesn't yet.
+  // Movement comes from DataForSEO only when both periods have checks; otherwise from GSC.
+  function blendPos(dfs, gsc) {
+    dfs = dfs || {}; gsc = gsc || {};
+    const pos = dfs.pos ?? gsc.pos ?? null, ppos = dfs.ppos ?? gsc.ppos ?? null;
+    const dm = dfs.pos != null && dfs.ppos != null, gm = gsc.pos != null && gsc.ppos != null;
+    return { pos, ppos, pos_src: dfs.pos != null ? 'DataForSEO' : gsc.pos != null ? 'GSC' : null, ppos_src: dfs.ppos != null ? 'DataForSEO' : gsc.ppos != null ? 'GSC' : null,
+      mov: dm ? dfs.mov : gm ? gsc.mov : null, mov_src: dm ? 'DataForSEO' : gm ? 'GSC' : null };
+  }
+  // Several sources → one label.
+  const srcLabel = (list) => { const s = [...new Set(list.filter(Boolean))]; return s.length === 0 ? null : s.length === 1 ? s[0] : 'Mixed'; };
   function aggRevenue(rows, P) {
     const m = new Map();
     for (const x of rows) {
@@ -182,7 +194,7 @@ window.SEO = (function () {
   const sevRank = { Critical: 0, High: 1, Medium: 2, Low: 3 };
   const enc = (s) => String(s).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D').replace(/,/g, '%2C');
 
-  return { DAY, DATA_START, DATA_END, addDays, addMonths, diffDays, period, CMP_NAME, aggRanks, test, filt, normalize, pct, r1, r2, aggPairs, aggPages, aggRevenue, dailySeries, fmt, short, tone, sevRank, enc, state: { sort: {}, expanded: new Set(), ovMetric: 'clicks', planGroup: 'Not Ranked' } };
+  return { DAY, DATA_START, DATA_END, addDays, addMonths, diffDays, period, CMP_NAME, aggRanks, blendPos, srcLabel, test, filt, normalize, pct, r1, r2, aggPairs, aggPages, aggRevenue, dailySeries, fmt, short, tone, sevRank, enc, state: { sort: {}, expanded: new Set(), ovMetric: 'clicks', planGroup: 'Not Ranked' } };
 })();
 
 // ---- Loaders: the three large GSC / GA4 files are stored one array per series; these expand them to one row per day.

@@ -23,7 +23,7 @@ async function query(S, body) {
   const url = 'https://www.googleapis.com/webmasters/v3/sites/' + encodeURIComponent(S.site) + '/searchAnalytics/query';
   const rows = []; const limit = 25000;
   for (let startRow = 0; ; startRow += limit) {
-    const j = await postJSON(url, { type: S.type, dataState: 'final', rowLimit: limit, startRow, ...body }, SCOPE);
+    const j = await postJSON(url, { type: S.type, dataState: L.env('GSC_DATA_STATE', 'final'), rowLimit: limit, startRow, ...body }, SCOPE);
     const r = j.rows || []; rows.push(...r);
     if (r.length < limit) return rows;
   }

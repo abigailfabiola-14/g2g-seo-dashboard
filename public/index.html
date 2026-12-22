@@ -73,6 +73,8 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 .g-kpi-v{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);font-variant-numeric:tabular-nums;line-height:1.15;min-height:1.15em}
 .g-kpi-s{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
 .g-chg{font-variant-numeric:tabular-nums;font-weight:var(--cds-font-weight-medium)}
+.g-src{font-size:10px;line-height:1.2;color:var(--color-fg-muted);font-weight:400;white-space:nowrap}
+.g-tier{font-weight:600}
 .g-good{color:var(--color-ok)}.g-bad{color:var(--color-bad)}.g-warnc{color:var(--color-warn)}.g-flat{color:var(--color-fg-muted)}
 .g-mini{display:flex;flex-direction:column;gap:4px}
 .g-mini-row{display:flex;justify-content:space-between;gap:8px;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
@@ -190,10 +192,10 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 
     <div class="g-card" id="ov-perf" data-embeddable>
       <div class="g-card-head">
-        <div><h3 class="g-h3">Organic Search Performance</h3><p class="g-purpose">Daily, current period against the comparison period. Clicks from GSC, revenue from GA4, average position = mean DataForSEO rank of tracked keywords. Red dots mark days more than 2.5 standard deviations from the trailing 28-day mean.</p></div>
+        <div><h3 class="g-h3">Organic Search Performance</h3><p class="g-purpose">Daily, current period against the comparison period. Clicks from GSC, revenue from GA4, average position = mean DataForSEO rank of the Main Keywords (GSC average position of the Main Keywords on days with no DataForSEO checks). Red dots mark days more than 2.5 standard deviations from the trailing 28-day mean.</p></div>
         <div class="g-btn-row" id="ov-metric" role="group" aria-label="Metric">
           <button type="button" class="g-btn g-on" data-metric="clicks">No. of Clicks</button>
-          <button type="button" class="g-btn" data-metric="position">Avg. Position (DataForSEO)</button>
+          <button type="button" class="g-btn" data-metric="position">Avg. Position</button>
           <button type="button" class="g-btn" data-metric="revenue">Revenue</button>
         </div>
       </div>
@@ -245,9 +247,9 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     </div>
     <div class="g-card" id="kp-table-card" data-embeddable>
       <h3 class="g-h3">Landing page performance</h3>
-      <p class="g-purpose">Comparison: <span data-draw="cmp-desc">—</span>. Average position is the mean DataForSEO rank of each tier-list URL’s Main Keywords; URLs outside the tier list have none.</p>
+      <p class="g-purpose">Comparison: <span data-draw="cmp-desc">—</span>. Average position is the mean of each tier-list URL’s Main Keywords: DataForSEO rank, or GSC average position (marked “GSC”) for keywords DataForSEO hasn’t checked yet. When the period ends on the latest day, it includes DataForSEO checks up to today. URLs outside the tier list have none.</p>
       <div class="g-tw"><table class="g-t" data-source="keypages_table" data-row-key="landing_page" data-table="kp-table">
-        <thead><tr><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Clicks · <span data-draw="cmp-short">—</span></th><th class="n" data-field="change_pct" data-sort="change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions" data-sort="impressions">Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Impr. · <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position (DataForSEO)</th><th class="n" data-field="prev_position" data-sort="prev_position">Position · <span data-draw="cmp-short">—</span></th><th class="n" data-field="movement" data-sort="movement">Movement <span data-draw="cmp-short">—</span></th><th class="n" data-field="main_keywords" data-sort="main_keywords">Main Keywords (tier list)</th><th data-field="status" data-sort="status">Status</th></tr></thead>
+        <thead><tr><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th data-field="tier" data-sort="tier">Tier</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Clicks · <span data-draw="cmp-short">—</span></th><th class="n" data-field="change_pct" data-sort="change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions" data-sort="impressions">Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Impr. · <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="prev_position" data-sort="prev_position">Position · <span data-draw="cmp-short">—</span></th><th class="n" data-field="movement" data-sort="movement">Movement <span data-draw="cmp-short">—</span></th><th class="n" data-field="main_keywords" data-sort="main_keywords">Main Keywords (tier list)</th><th data-field="status" data-sort="status">Status</th></tr></thead>
         <tbody data-draw="kp-table"></tbody>
       </table></div>
     </div>
@@ -255,7 +257,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 
   <!-- 3 KEYWORD RANKINGS -->
   <section class="g-sec" id="keywords" role="tabpanel" hidden>
-    <div><h2 class="g-h2">Keyword Rankings</h2><p class="g-purpose">Exact keyword + landing page pairs from GSC, with DataForSEO rank tracking for position. Ranking movement = comparison position − current position, so positive means improved.</p></div>
+    <div><h2 class="g-h2">Keyword Rankings</h2><p class="g-purpose">Exact keyword + landing page pairs from GSC, with DataForSEO rank tracking for position (GSC average position, marked “GSC”, where DataForSEO has no checks yet). Ranking movement = comparison position − current position, so positive means improved.</p></div>
     <div class="g-card" id="kw-filters">
       <div class="g-filters" data-filter="kw">
         <label class="g-field">Keyword<input class="g-in" data-p="kw_q" placeholder="e.g. gold"></label>
@@ -265,7 +267,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
         <label class="g-field">Landing page<select class="dash-select" data-p="kw_page" data-draw="kw-page-sel" data-source="main_keyword_assignments"></select></label>
         <label class="g-field">Search volume min<input class="g-in" type="number" min="0" data-p="kw_vmin" style="width:8em"></label>
         <label class="g-field">max<input class="g-in" type="number" min="0" data-p="kw_vmax" style="width:8em"></label>
-        <label class="g-field">DataForSEO position min<input class="g-in" type="number" min="0" step="0.1" data-p="kw_pmin" style="width:6em"></label>
+        <label class="g-field">Position min<input class="g-in" type="number" min="0" step="0.1" data-p="kw_pmin" style="width:6em"></label>
         <label class="g-field">max<input class="g-in" type="number" min="0" step="0.1" data-p="kw_pmax" style="width:6em"></label>
         <button type="button" class="g-btn" data-clear="kw">Clear</button>
       </div>
@@ -278,16 +280,16 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
       </div>
     </div>
     <div class="g-card" id="kw-perf" data-embeddable>
-      <h3 class="g-h3">Daily DataForSEO rank · <span data-draw="kw-chart-label">—</span></h3>
+      <h3 class="g-h3">Daily position · <span data-draw="kw-chart-label">—</span></h3>
       <p class="g-purpose">Click a row below to chart that keyword–URL pair. Higher on the chart is a better ranking.</p>
       <div class="g-legend"><span><i class="g-sw" data-draw="sw0"></i>Current period</span><span><i class="g-sw g-sw-dash" style="border-color:var(--cds-chart-muted)"></i>Comparison period</span></div>
       <div class="g-chart" data-draw="kw-chart" data-source="keyword_daily"></div>
     </div>
     <div class="g-card" id="kw-table-card" data-embeddable>
       <h3 class="g-h3">Keyword performance</h3>
-      <p class="g-purpose">Comparison: <span data-draw="cmp-desc">—</span>. Position is the DataForSEO rank (Google US, desktop) for that keyword on that exact URL; pairs DataForSEO doesn’t track show “Not tracked”.</p>
+      <p class="g-purpose">Comparison: <span data-draw="cmp-desc">—</span>. Position is the DataForSEO rank (Google US, desktop) for that keyword on that exact URL, including checks up to today when the period ends on the latest day; pairs without DataForSEO checks show the GSC average position, marked “GSC”, and status “GSC only”.</p>
       <div class="g-tw"><table class="g-t" data-source="keyword_table" data-row-key="query,landing_page" data-table="kw-table">
-        <thead><tr><th data-field="query" data-sort="query">Exact Keyword</th><th data-field="landing_page" data-sort="landing_page">Exact URL</th><th class="n" data-field="search_volume" data-sort="search_volume">Search Volume</th><th class="n" data-field="impressions" data-sort="impressions">GSC Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Impr. · <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Clicks · <span data-draw="cmp-short">—</span></th><th class="n" data-field="clicks_change_pct" data-sort="clicks_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position (DataForSEO)</th><th class="n" data-field="prev_position" data-sort="prev_position">Position · <span data-draw="cmp-short">—</span></th><th class="n" data-field="movement" data-sort="movement">Movement <span data-draw="cmp-short">—</span></th><th data-field="status" data-sort="status">Status</th></tr></thead>
+        <thead><tr><th data-field="query" data-sort="query">Exact Keyword</th><th data-field="landing_page" data-sort="landing_page">Exact URL</th><th class="n" data-field="search_volume" data-sort="search_volume">Search Volume</th><th class="n" data-field="impressions" data-sort="impressions">GSC Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions">Impr. · <span data-draw="cmp-short">—</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks">Clicks · <span data-draw="cmp-short">—</span></th><th class="n" data-field="clicks_change_pct" data-sort="clicks_change_pct">Δ <span data-draw="cmp-short">—</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="prev_position" data-sort="prev_position">Position · <span data-draw="cmp-short">—</span></th><th class="n" data-field="movement" data-sort="movement">Movement <span data-draw="cmp-short">—</span></th><th data-field="status" data-sort="status">Status</th></tr></thead>
         <tbody data-draw="kw-table"></tbody>
       </table></div>
     </div>
@@ -677,7 +679,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     <summary>Metric definitions, URL normalisation and data sources</summary>
     <dl>
       <dt>Comparison period</dt><dd>Previous period = the same number of days immediately before the start date. MoM = the same dates one calendar month earlier. YoY = shifted back 364 days so weekdays line up.</dd>
-      <dt>Average position</dt><dd>Overview, Keypages and Keyword Rankings: DataForSEO rank (Google US, desktop, rank_group of the g2g.com result), averaged over the days in the period; a page’s position is the mean of its Main Keywords. Combined Performance and AI Visibility still use GSC average position, weighted by impressions. Lower is better.</dd>
+      <dt>Average position</dt><dd>Overview, Keypages and Keyword Rankings: DataForSEO rank (Google US, desktop, rank_group of the g2g.com result), averaged over the days in the period (when the period ends on the latest GSC day, DataForSEO checks made after it, up to today, are included). Tier 1 Main Keywords are checked daily, the rest weekly. Where DataForSEO has no checks yet for a keyword, the GSC average position is used and marked “GSC”; movement uses DataForSEO only when both periods have DataForSEO checks. A page’s position is the mean of its Main Keywords. Combined Performance and AI Visibility still use GSC average position, weighted by impressions. Lower is better.</dd>
       <dt>Ranking movement</dt><dd>Previous position − current position. Positive = improved.</dd>
       <dt>Keyword–URL pairs</dt><dd>Every GSC query + page combination is kept separately; the same keyword on two URLs is two records.</dd>
       <dt>Main Keywords</dt><dd>From the Final Tier List tab of the SEO workbook (Google Sheets), read on every sync; the Keywords cell is split at commas.</dd>

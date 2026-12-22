@@ -86,6 +86,11 @@ function fillTable(tbody, rows, cols, opts = {}) {
   tbody.replaceChildren(frag);
 }
 const chgCell = (f, good, fmt = 'pct') => ({ f, n: 1, render: (r, td) => { td.textContent = SEO.fmt(r[f], fmt); td.className = 'n ' + SEO.tone(r[f], good); } });
+// A position with a small note when it comes from GSC (DataForSEO has no checks yet) or from both.
+const posCell = (f, srcF) => ({ f, n: 1, render: (r, td) => {
+  td.textContent = SEO.fmt(r[f], 'pos'); const s = r[srcF];
+  if (r[f] != null && s && s !== 'DataForSEO') { const t = el('div', 'g-src', s === 'Mixed' ? 'DataForSEO + GSC' : 'GSC'); t.title = s === 'Mixed' ? 'Some keywords from DataForSEO, the rest from GSC average position (no DataForSEO checks yet)' : 'GSC average position: DataForSEO has no checks for this yet'; td.append(t); }
+} });
 const urlCell = (f) => ({ f, cls: 'g-url', render: (r, td) => { td.textContent = r[f] == null || r[f] === '' ? '—' : r[f]; } });
 const linkCell = (f) => ({ f, cls: 'g-url', render: (r, td) => {
   const u = r[f];
@@ -308,7 +313,7 @@ document.querySelectorAll('table[data-table]').forEach((t) => {
 
 // ================= 1. Overview
 const OVM = { clicks: { cur: 'clicks', prev: 'prev_clicks', fmt: 'num', tick: (v) => SEO.short(v), an: 'anomaly_clicks', label: 'Daily GSC organic clicks' },
-  position: { cur: 'position', prev: 'prev_position', fmt: 'pos', tick: (v) => v.toFixed(1), invert: true, an: 'anomaly_position', label: 'Daily average DataForSEO rank of tracked keywords (higher on chart is better)' },
+  position: { cur: 'position', prev: 'prev_position', fmt: 'pos', tick: (v) => v.toFixed(1), invert: true, an: 'anomaly_position', label: 'Daily average position of the Main Keywords: DataForSEO rank, GSC position on days without DataForSEO checks (higher on chart is better)' },
   revenue: { cur: 'revenue', prev: 'prev_revenue', fmt: 'usd', tick: (v) => '$' + SEO.short(v), an: 'anomaly_revenue', label: 'Daily GA4 organic revenue' } };
 document.querySelectorAll('#ov-metric [data-metric]').forEach((b) => b.addEventListener('click', () => {
   S.ovMetric = b.dataset.metric;
@@ -352,15 +357,16 @@ function goToKeyword(kw, url) {
   syncInputs(); openTab('keywords');
 }
 dash.draw('kp-table', (tb) => {
-  const d = dash.data('keypages_table'); if (statusMsg(tb, d, 12)) return;
+  const d = dash.data('keypages_table'); if (statusMsg(tb, d, 13)) return;
   const kd = dash.data('keypages_keywords');
   const sel = dash.params().kp_sel;
   const rows = sorted('kp-table', S.sort['kp-table'] ? d.data : d.data.slice().sort((a, b) => b.clicks - a.clicks || b.main_keywords - a.main_keywords));
   fillTable(tb, rows, [
-    { f: 'landing_page', cls: 'g-url', render: (r, td) => { td.append(el('span', 'g-caret', r.main_keywords ? (S.expanded.has(r.landing_page) ? '▾' : '▸') : ''), document.createTextNode(r.landing_page)); if (r.product) td.append(el('div', 'g-flat', r.tier + ' · ' + r.product)); } },
+    { f: 'landing_page', cls: 'g-url', render: (r, td) => { td.append(el('span', 'g-caret', r.main_keywords ? (S.expanded.has(r.landing_page) ? '▾' : '▸') : ''), document.createTextNode(r.landing_page)); if (r.product) td.append(el('div', 'g-flat', r.product)); } },
+    { f: 'tier', render: (r, td) => { if (r.tier) td.append(pill(r.tier, 'g-tier')); else td.textContent = '—'; } },
     { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('change_pct', 'up'),
     { f: 'impressions', fmt: 'num', n: 1 }, { f: 'prev_impressions', fmt: 'num', n: 1 }, chgCell('impressions_change_pct', 'up'),
-    { f: 'avg_position', fmt: 'pos', n: 1 }, { f: 'prev_position', fmt: 'pos', n: 1 }, chgCell('movement', 'up', 'mov'), { f: 'main_keywords', fmt: 'num', n: 1 },
+    posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'), { f: 'main_keywords', fmt: 'num', n: 1 },
     { f: 'status', render: (r, td) => td.append(pill(r.status, r.status === 'Improving' ? 'g-good' : r.status === 'Declining' ? 'g-bad' : 'g-flat')) },
   ], {
     rowClass: (r) => 'g-click' + (r.landing_page === sel ? ' g-sel' : ''),
@@ -379,7 +385,7 @@ dash.draw('kp-table', (tb) => {
     },
     after: (r) => {
       if (!r.main_keywords || !S.expanded.has(r.landing_page)) return null;
-      const tr = el('tr', 'g-sub'); const td = el('td'); td.colSpan = 12; tr.append(td);
+      const tr = el('tr', 'g-sub'); const td = el('td'); td.colSpan = 13; tr.append(td);
       if (kd.status !== 'ok') { td.append(el('p', 'g-empty', kd.status === 'loading' ? 'Loading Main Keywords…' : 'Main Keywords could not load.')); return tr; }
       const kws = kd.data.filter((k) => k.landing_page === r.landing_page);
       const t = el('table', 'g-t'); t.setAttribute('data-source', 'keypages_keywords'); t.setAttribute('data-row-key', 'landing_page,main_keyword');
@@ -390,7 +396,7 @@ dash.draw('kp-table', (tb) => {
         { f: 'main_keyword', render: (k, c) => { const b = el('button', 'g-link', k.main_keyword); b.type = 'button'; b.title = 'Open in Keyword Rankings'; b.onclick = (e) => { e.stopPropagation(); goToKeyword(k.main_keyword, k.landing_page); }; c.append(b); } },
         { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'),
         { f: 'impressions', fmt: 'num', n: 1 }, { f: 'prev_impressions', fmt: 'num', n: 1 }, chgCell('impressions_change_pct', 'up'),
-        { f: 'avg_position', fmt: 'pos', n: 1 }, { f: 'prev_position', fmt: 'pos', n: 1 }, chgCell('movement', 'up', 'mov'), { f: 'search_volume', fmt: 'num', n: 1 },
+        posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'), { f: 'search_volume', fmt: 'num', n: 1 },
       ], { empty: 'No Main Keywords assigned to this URL.' });
       td.append(t); td.addEventListener('click', (e) => e.stopPropagation());
       return tr;
@@ -417,7 +423,7 @@ dash.draw('kw-table', (tb) => {
     { f: 'query' }, urlCell('landing_page'), { f: 'search_volume', fmt: 'num', n: 1 },
     { f: 'impressions', fmt: 'num', n: 1 }, { f: 'prev_impressions', fmt: 'num', n: 1 }, chgCell('impressions_change_pct', 'up'),
     { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'),
-    { f: 'avg_position', fmt: 'pos', n: 1 }, { f: 'prev_position', fmt: 'pos', n: 1 }, chgCell('movement', 'up', 'mov'),
+    posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'),
     { f: 'status', render: (r, td) => td.append(pill(r.status, r.status === 'Improved' ? 'g-good' : r.status === 'Declined' ? 'g-bad' : 'g-flat')) },
   ], {
     rowClass: (r) => 'g-click' + (r.query + '||' + r.landing_page === cur ? ' g-sel' : ''),
