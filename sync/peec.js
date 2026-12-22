@@ -93,7 +93,7 @@ const MCP_MAP = {
   '/model-channels': ['list_model_channels', (r) => ({ id: r.id, description: r.description, current_model: { id: r.current_model_id ?? id(r.current_model) ?? '' }, is_active: r.is_active !== false })],
   '/topics': ['list_topics', (r) => r],
   '/tags': ['list_tags', (r) => r],
-  '/prompts': ['list_prompts', (r) => ({ id: r.id, messages: r.messages || [{ content: r.text ?? r.prompt ?? '' }], tags: (r.tags || r.tag_ids || []).map((t) => ({ id: id(t) })), topic: (r.topic_id ?? id(r.topic)) ? { id: r.topic_id ?? id(r.topic) } : null, volume: r.volume, user_location: r.user_location || { country: r.country_code || r.country || '' } })],
+  '/prompts': ['list_prompts', (r) => ({ id: r.id, messages: r.messages || [{ content: r.text ?? r.prompt ?? '' }], tags: (r.tag_ids || r.tags || []).map((t) => ({ id: id(t) })), topic: (r.topic_id ?? id(r.topic)) ? { id: r.topic_id ?? id(r.topic) } : null, volume: r.volume, user_location: r.user_location || { country: r.country_code || r.country || '' } })],
   '/reports/brands': ['get_brand_report', (r) => {
     const has = (k) => r[k] != null && r[k] !== '';
     return { brand: { id: r.brand_id ?? id(r.brand), name: r.brand_name ?? (r.brand && r.brand.name) }, date: r.date, prompt: { id: r.prompt_id ?? id(r.prompt) }, model_channel: { id: r.model_channel_id ?? id(r.model_channel) },
@@ -101,21 +101,24 @@ const MCP_MAP = {
       // Raw counts when the tool gives them; otherwise each row's ratio counts once (an unweighted average across days).
       visibility_count: has('visibility_count') ? r.visibility_count : has('visibility') ? +r.visibility : 0, visibility_total: has('visibility_total') ? r.visibility_total : has('visibility') ? 1 : 0,
       position_sum: has('position_sum') ? r.position_sum : has('position') ? +r.position : 0, position_count: has('position_count') ? r.position_count : has('position') ? 1 : 0,
-      sentiment_sum: has('sentiment_sum') ? r.sentiment_sum : has('sentiment') ? +r.sentiment : 0, sentiment_count: has('sentiment_count') ? r.sentiment_count : has('sentiment') ? 1 : 0 };
+      sentiment: has('sentiment') ? +r.sentiment : null, sentiment_count: has('sentiment_count') ? r.sentiment_count : has('sentiment') ? 1 : 0 };
   }],
   '/reports/urls': ['get_url_report', (r) => ({ url: r.url, date: r.date, prompt: { id: r.prompt_id ?? id(r.prompt) }, model_channel: { id: r.model_channel_id ?? id(r.model_channel) }, citation_count: r.citation_count, retrieval_count: r.retrieval_count })],
   '/reports/domains': ['get_domain_report', (r) => ({ domain: r.domain, date: r.date, prompt: { id: r.prompt_id ?? id(r.prompt) }, citation_count: r.citation_count, retrieval_count: r.retrieval_count })],
 };
 async function mcpAll(S, path, body) {
   const [tool, map] = MCP_MAP[path]; const isList = !path.startsWith('/reports/');
-  const size = isList ? L.int('PEEC_MCP_LIST_PAGE', 100) : L.int('PEEC_PAGE_SIZE', 10000);
+  // MCP tools allow at most 1000 rows a call; list_projects and list_model_channels take no paging at all.
+  const unpaged = path === '/projects' || path === '/model-channels';
+  const size = Math.min(1000, isList ? L.int('PEEC_MCP_LIST_PAGE', 100) : L.int('PEEC_MCP_PAGE_SIZE', 1000));
   const base = path === '/projects' ? {} : { project_id: S.project };
   const out = [];
   for (let offset = 0; ; offset += size) {
-    const args = path === '/projects' ? {} : { ...base, ...(body || {}), limit: size, offset };
+    const args = unpaged ? base : { ...base, ...(body || {}), limit: size, offset };
     const { rows, total } = await mcpTool(S, tool, args);
     out.push(...rows.map(map));
-    if (path === '/projects' || rows.length < size || (total != null && offset + rows.length >= total)) return out;
+    if (unpaged || rows.length < size || (total != null && offset + rows.length >= total)) return out;
+    if (offset > 0 && offset % 20000 === 0) L.log('Peec AI', tool + ':', offset + rows.length, 'rows so far…');
   }
 }
 
@@ -174,7 +177,7 @@ async function run({ full } = {}) {
   L.writeData('peec_brands.csv', L.toCSV(['brand_id', 'brand', 'is_own', 'domains'], brands.map((b) => ({ brand_id: b.id, brand: b.name, is_own: b.is_own ? 'yes' : 'no', domains: (b.domains || []).join(' ') }))));
 
   const channels = await all(S, 'GET', '/model-channels');
-  L.writeData('peec_channels.csv', L.toCSV(['channel_id', 'platform', 'model', 'is_active'], channels.map((c) => ({ channel_id: c.id, platform: c.description || c.id, model: c.current_model ? c.current_model.id : '', is_active: c.is_active === false ? 'no' : 'yes' }))));
+  L.writeData('peec_channels.csv', L.toCSV(['channel_id', 'platform', 'model', 'is_active'], channels.map((c) => ({ channel_id: c.id, platform: String(c.description || c.id).replace(/ UI$/, ''), model: c.current_model ? c.current_model.id : '', is_active: c.is_active === false ? 'no' : 'yes' }))));
 
   let topics = [], tags = [];
   try { topics = await all(S, 'GET', '/topics'); } catch (e) { L.log('Peec AI topics not read:', e.message); }
@@ -201,7 +204,9 @@ async function run({ full } = {}) {
   }
   const span = { start_date: from, end_date: S.end };
   L.log('Peec AI reports', from, '→', S.end);
-  const M = (r) => ({ vc: num(r.visibility_count), vt: num(r.visibility_total), mc: num(r.mention_count), ps: num(r.position_sum), pc: num(r.position_count), ss: num(r.sentiment_sum), sc: num(r.sentiment_count) });
+  // Sentiment is stored as the 0–100 score × its sample count (Peec's own sentiment_sum uses another scale).
+  const M = (r) => { const sc = +r.sentiment_count || 0, sv = r.sentiment == null || r.sentiment === '' ? null : +r.sentiment;
+    return { vc: num(r.visibility_count), vt: num(r.visibility_total), mc: num(r.mention_count), ps: num(r.position_sum), pc: num(r.position_count), ss: sv == null || !sc ? '' : num(sv * sc), sc: sv == null ? '' : num(sc) }; };
   const MC = ['vc', 'vt', 'mc', 'ps', 'pc', 'ss', 'sc'];
 
   const b1 = await all(S, 'POST', '/reports/brands', { ...span, dimensions: ['date', 'model_channel_id'] });
