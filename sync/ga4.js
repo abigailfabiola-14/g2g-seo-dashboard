@@ -1,5 +1,5 @@
 'use strict';
-// GA4 → site_daily (revenue column), ga4_landing_revenue_daily.json, ga4_partner_referrals_daily.json
+// GA4 → site_daily (revenue column), ga4_landing_revenue_daily.json, ga4_partner_referrals_daily.json, ga4_ai_referrals_daily.json
 const fs = require('fs');
 const path = require('path');
 const L = require('./lib');
@@ -79,11 +79,34 @@ async function syncPartner(S) {
   L.writeData(name, JSON.stringify(out));
 }
 
+// Sessions from AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude…) per day and session source.
+const AI_SOURCES_DEFAULT = 'chatgpt|openai|perplexity|gemini\\.google|bard\\.google|copilot|claude\\.ai|meta\\.ai|grok|deepseek|mistral|you\\.com|phind';
+async function syncAiReferrals(S) {
+  const name = 'ga4_ai_referrals_daily.json'; let had = L.readSynced(name);
+  const rx = L.env('GA4_AI_SOURCE_REGEX', AI_SOURCES_DEFAULT);
+  const filter = 'sessionSource matches /' + rx + '/i';
+  try { const o = had && JSON.parse(had); if (o && o.filter !== filter) { had = null; L.log('GA4 AI referrals: source list changed, downloading the full history again'); } } catch (e) { had = null; }
+  const from = had ? fetchStart(S, had) : S.start; L.log('GA4 AI referrals', from, '→', S.end);
+  const rows = await report(S, { dateRanges: [{ startDate: from, endDate: S.end }], dimensions: [{ name: 'date' }, { name: 'sessionSource' }], metrics: [{ name: 'sessions' }, { name: 'totalUsers' }],
+    dimensionFilter: { filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'PARTIAL_REGEXP', value: rx, caseSensitive: false } } } });
+  const fresh = new Map(); const win = L.dateRange(from, S.end);
+  for (const r of rows) {
+    const src = String(r.d[1] || '(not set)').toLowerCase(); let f = fresh.get(src);
+    if (!f) { f = { keyFields: { source: src }, window: win, byDate: new Map() }; fresh.set(src, f); }
+    const d = gaDate(r.d[0]); const cur = f.byDate.get(d) || { sessions: 0, users: 0 }; cur.sessions += r.m[0]; cur.users += r.m[1]; f.byDate.set(d, cur);
+  }
+  const out = L.mergeColumnar(had, fresh, { keys: ['source'], metrics: ['sessions', 'users'], start: S.start, end: S.end, fill: { sessions: 0, users: 0 } });
+  out.filter = filter;
+  out.meta = [{ label: 'Source', value: 'GA4 Data API, property ' + S.prop + ': sessions and users by session source from AI assistants' }, { label: 'Synced', value: new Date().toISOString() }];
+  L.writeData(name, JSON.stringify(out));
+}
+
 async function run({ full } = {}) {
   const S = settings(full);
   await syncSiteRevenue(S);
   await syncLanding(S);
   await syncPartner(S);
+  await syncAiReferrals(S);
   return { start: S.start, end: S.end };
 }
 module.exports = { run, CACHE };

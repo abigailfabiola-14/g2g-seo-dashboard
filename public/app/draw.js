@@ -546,7 +546,7 @@ dash.draw('gsc-health', (tb) => {
 // ================= 6. AI visibility
 dash.draw('ai-table', (tb) => {
   const d = dash.data('ai_table'); if (statusMsg(tb, d, 8)) return;
-  fillTable(tb, sorted('ai-table', d.data), [{ f: 'prompt' }, urlCell('landing_page'), { f: 'gsc_position', fmt: 'pos', n: 1 }, { f: 'ai_visibility', fmt: 'p1', n: 1 }, chgCell('visibility_change', 'up', 'pp'), { f: 'citations', fmt: 'num', n: 1 }, { f: 'top_competitor' },
+  fillTable(tb, sorted('ai-table', d.data), [{ f: 'prompt' }, urlCell('landing_page'), { f: 'gsc_position', fmt: 'pos', n: 1 }, { f: 'ai_visibility', fmt: 'p1', n: 1 }, chgCell('visibility_change', 'up', 'pct'), { f: 'citations', fmt: 'num', n: 1 }, { f: 'top_competitor' },
     { f: 'signal', render: (r, td) => td.append(pill(r.signal, toneOf[r.signal_level])) }]);
 });
 dash.draw('ai-legend', (host) => {
@@ -580,15 +580,46 @@ dash.draw('ai-trend', (host) => {
 });
 dash.draw('ai-platforms', (tb) => {
   const d = dash.data('ai_platforms'); if (statusMsg(tb, d, 6)) return;
-  fillTable(tb, d.data, [{ f: 'platform' }, { f: 'visibility_pct', fmt: 'p1', n: 1 }, chgCell('change_pp', 'up', 'pp'), { f: 'citations', fmt: 'num', n: 1 }, { f: 'cited_urls', fmt: 'num', n: 1 }, { f: 'brand_mentions', fmt: 'num', n: 1 }]);
+  fillTable(tb, d.data, [{ f: 'platform' }, { f: 'visibility_pct', fmt: 'p1', n: 1 }, chgCell('change_pct', 'up', 'pct'), { f: 'citations', fmt: 'num', n: 1 }, { f: 'cited_urls', fmt: 'num', n: 1 }, { f: 'brand_mentions', fmt: 'num', n: 1 }]);
 });
+// Google-Sheets-style value filter: a header button that opens a list of checkboxes. off = Set of unticked values.
+function checklist(host, label, values, off, onChange) {
+  let wrap = host.querySelector(':scope > .g-ck');
+  if (!wrap) {
+    wrap = el('span', 'g-ck'); const btn = el('button', 'g-ck-btn' + (host.tagName === 'TH' ? '' : ' g-btn')); btn.type = 'button'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
+    wrap.append(btn); host.replaceChildren(wrap);
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); if (wrap._pop) close(); else open(); });
+    const close = () => { if (wrap._pop) { wrap._pop.remove(); wrap._pop = null; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', wrap._out); document.removeEventListener('keydown', wrap._esc); } };
+    const open = () => {
+      const pop = el('div', 'g-ck-pop'); pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Filter ' + wrap._label);
+      const act = el('div', 'g-ck-act'); const all = el('button', null, 'Select all'), none = el('button', null, 'Clear'); all.type = none.type = 'button';
+      all.addEventListener('click', () => { wrap._off.clear(); sync(); wrap._on(); }); none.addEventListener('click', () => { wrap._values.forEach((v) => wrap._off.add(v)); sync(); wrap._on(); });
+      act.append(all, none); pop.append(act);
+      const boxes = wrap._values.map((v) => { const l = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !wrap._off.has(v);
+        cb.addEventListener('change', () => { if (cb.checked) wrap._off.delete(v); else wrap._off.add(v); wrap._on(); paint(); }); l.append(cb, document.createTextNode(v || '(blank)')); pop.append(l); return [v, cb]; });
+      const sync = () => { boxes.forEach(([v, cb]) => { cb.checked = !wrap._off.has(v); }); paint(); };
+      document.body.append(pop); wrap._pop = pop; btn.setAttribute('aria-expanded', 'true');
+      const r = btn.getBoundingClientRect(); pop.style.top = (r.bottom + 6) + 'px'; pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+      wrap._out = (ev) => { if (!pop.contains(ev.target)) close(); }; wrap._esc = (ev) => { if (ev.key === 'Escape') { close(); btn.focus(); } };
+      setTimeout(() => { document.addEventListener('click', wrap._out); document.addEventListener('keydown', wrap._esc); }, 0);
+      const first = pop.querySelector('input'); if (first) first.focus();
+    };
+    const paint = () => { const n = wrap._values.filter((v) => !wrap._off.has(v)).length; btn.textContent = wrap._label + (n < wrap._values.length ? ' (' + n + '/' + wrap._values.length + ')' : ''); btn.classList.toggle('g-ck-on', n < wrap._values.length); btn.setAttribute('aria-label', wrap._label + ' filter: ' + n + ' of ' + wrap._values.length + ' shown'); };
+    wrap._paint = paint;
+  }
+  wrap._label = label; wrap._values = values; wrap._off = off; wrap._on = onChange; wrap._paint();
+}
+S.citOff = new Set();
 dash.draw('ai-cit', (tb) => {
   const d = dash.data('ai_citation_changes'); if (statusMsg(tb, d, 4)) return;
-  fillTable(tb, d.data, [{ f: 'platform' }, urlCell('citation_url'), { f: 'frequency', fmt: 'num', n: 1 }, chgCell('change', 'up', 'signed')]);
+  const th = tb.closest('table') && tb.closest('table').querySelector('th[data-field="platform"]');
+  const plats = [...new Set(d.data.map((r) => r.platform))].sort();
+  if (th) checklist(th, 'Platform', plats, S.citOff, () => dash.draw('ai-cit'));
+  fillTable(tb, d.data.filter((r) => !S.citOff.has(r.platform)), [{ f: 'platform' }, urlCell('citation_url'), { f: 'frequency', fmt: 'num', n: 1 }, chgCell('change', 'up', 'signed')], { empty: 'No citations for the ticked platforms.' });
 });
 dash.draw('ai-gap', (tb) => {
   const d = dash.data('ai_src_prompts'); if (statusMsg(tb, d, 4)) return;
-  fillTable(tb, d.data.filter((r) => r.g2g_cited === 'no' && r.competitor_cited === 'yes'), [{ f: 'prompt' }, { f: 'top_competitor' }, { f: 'top_platform' }, { f: 'ai_visibility_pct', n: 1, render: (r, td) => { td.textContent = SEO.fmt(+r.ai_visibility_pct, 'p1'); } }], { empty: 'G2G is cited wherever a competitor is.' });
+  fillTable(tb, d.data.filter((r) => r.g2g_cited === 'no' && r.competitor_cited === 'yes'), [{ f: 'prompt' }, { f: 'cited_competitor', render: (r, td) => { td.textContent = r.cited_competitor || r.top_competitor || '—'; } }, { f: 'competitor_platform', render: (r, td) => { td.textContent = r.competitor_platform || r.top_platform || '—'; } }, { f: 'ai_visibility_pct', n: 1, render: (r, td) => { td.textContent = SEO.fmt(+r.ai_visibility_pct, 'p1'); } }], { empty: 'G2G is cited wherever a competitor is.' });
 });
 // ================= 7. Off-page
 let blStatus = '';
@@ -811,16 +842,98 @@ dash.draw('bm-body', (tb) => {
   }
   tb.replaceChildren(frag);
 });
+// ---- Performance matrix and Top rankings (Peec AI topics and tags)
+document.documentElement.style.setProperty('--g-you', dash.colors[0]);
+const PM = { share_of_voice_pct: { fmt: 'p1', better: 'high', label: 'SoV' }, visibility_pct: { fmt: 'p1', better: 'high', label: 'Visibility' }, avg_position: { fmt: 'pos', better: 'low', label: 'Position' }, sentiment: { fmt: 'num', better: 'high', label: 'Sentiment' } };
+S.pmMetric = 'share_of_voice_pct'; S.pmSwap = false; S.pmOff = new Set(); S.trMetric = 'share_of_voice_pct'; S.trGroup = 'topic';
+const btnGroup = (sel, attr, set) => document.querySelectorAll(sel + ' [' + attr + ']').forEach((b) => b.addEventListener('click', () => {
+  set(b.getAttribute(attr)); document.querySelectorAll(sel + ' [' + attr + ']').forEach((x) => { x.classList.toggle('g-on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+}));
+btnGroup('#pm-metric', 'data-m', (v) => { S.pmMetric = v; dash.draw('pm-body'); });
+btnGroup('#tr-metric', 'data-m', (v) => { S.trMetric = v; dash.draw('tr-head'); dash.draw('tr-body'); });
+btnGroup('#tr-group', 'data-g', (v) => { S.trGroup = v; dash.draw('tr-head'); dash.draw('tr-body'); });
+document.querySelectorAll('#pm-swap').forEach((b) => b.addEventListener('click', () => { S.pmSwap = !S.pmSwap; S.pmOff.clear(); dash.draw('pm-head'); dash.draw('pm-body'); }));
+const pmAxes = (rows) => {
+  const own = rows.filter((r) => r.group === 'cell' && r.is_own === 'yes');
+  const topics = [...new Set(own.map((r) => r.topic))], tags = [...new Set(own.map((r) => r.tag))].sort();
+  return { own, rowsAx: S.pmSwap ? tags : topics, colsAx: S.pmSwap ? topics : tags, rowKey: S.pmSwap ? 'tag' : 'topic', colKey: S.pmSwap ? 'topic' : 'tag' };
+};
+dash.draw('pm-head', (thead) => {
+  const d = dash.data('ai_topic_metrics'); const A = d.status === 'ok' ? pmAxes(d.data) : { colsAx: [] };
+  document.querySelectorAll('#pm-cols').forEach((h) => { if (A.colsAx.length) checklist(h, S.pmSwap ? 'Topics' : 'Tags', A.colsAx, S.pmOff, () => { dash.draw('pm-head'); dash.draw('pm-body'); }); else h.replaceChildren(); });
+  const tr = el('tr'); tr.append(el('th', null, S.pmSwap ? 'Tags' : 'Topics'));
+  A.colsAx.filter((c) => !S.pmOff.has(c)).forEach((c) => { const th = el('th', 'n', c); th.style.textAlign = 'center'; tr.append(th); });
+  thead.replaceChildren(tr);
+});
+dash.draw('pm-body', (tb) => {
+  const d = dash.data('ai_topic_metrics'); if (statusMsg(tb, d, 6)) return;
+  if (!d.data.length) { tb.replaceChildren(); const tr = el('tr'); const td = el('td', 'g-flat', 'Connect Peec AI to see the topic × tag matrix.'); td.colSpan = 6; tr.append(td); tb.append(tr); return; }
+  const f = S.pmMetric, cfg = PM[f]; const A = pmAxes(d.data); const cols = A.colsAx.filter((c) => !S.pmOff.has(c));
+  const val = new Map(A.own.map((r) => [r[A.rowKey] + '|' + r[A.colKey], r[f]]));
+  const vals = [...val.values()].filter((v) => v != null); const lo = d3.min(vals), hi = d3.max(vals);
+  const strength = (v) => { if (hi === lo) return 0.5; const t = (v - lo) / (hi - lo); return cfg.better === 'low' ? 1 - t : t; };
+  const score = (r) => d3.mean(cols, (c) => val.get(r + '|' + c)) ?? -Infinity;
+  const rowsAx = [...A.rowsAx].sort((a, b) => (cfg.better === 'low' ? score(a) - score(b) : score(b) - score(a)));
+  const frag = document.createDocumentFragment();
+  for (const r of rowsAx) {
+    const tr = el('tr'); tr.append(el('td', null, r));
+    for (const c of cols) {
+      const v = val.get(r + '|' + c); const td = el('td', 'g-cell');
+      td.setAttribute('data-source', 'ai_topic_metrics'); td.setAttribute('data-field', f); td.setAttribute('data-where', 'group=cell&is_own=yes&' + A.rowKey + '=' + SEO.enc(r) + '&' + A.colKey + '=' + SEO.enc(c));
+      td.textContent = v == null ? '–' : SEO.fmt(v, cfg.fmt);
+      if (v != null && isFinite(v)) { const p = Math.round(8 + strength(v) * 62); td.style.background = 'color-mix(in srgb, ' + dash.colors[1] + ' ' + p + '%, transparent)'; }
+      tr.append(td);
+    }
+    frag.append(tr);
+  }
+  tb.replaceChildren(frag);
+});
+const trRows = (data) => {
+  const f = S.trMetric, cfg = PM[f]; const rows = data.filter((r) => r.group === S.trGroup && r[f] != null && (f === 'avg_position' || f === 'sentiment' ? r.mentions > 0 : r[f] > 0));
+  const by = d3.group(rows, (r) => (S.trGroup === 'topic' ? r.topic : r.tag));
+  return [...by].map(([k, list]) => [k, list.sort((a, b) => (cfg.better === 'low' ? a[f] - b[f] : b[f] - a[f]))]).sort((a, b) => a[0].localeCompare(b[0]));
+};
+dash.draw('tr-head', (thead) => {
+  const d = dash.data('ai_topic_metrics'); const n = d.status === 'ok' ? d3.max(trRows(d.data), (x) => x[1].length) || 0 : 0;
+  const tr = el('tr'); tr.append(el('th', null, S.trGroup === 'topic' ? 'Topics' : 'Tags'));
+  for (let i = 1; i <= n; i++) { const th = el('th', 'n', '#' + i); th.style.textAlign = 'center'; tr.append(th); }
+  thead.replaceChildren(tr);
+});
+dash.draw('tr-body', (tb) => {
+  const d = dash.data('ai_topic_metrics'); if (statusMsg(tb, d, 6)) return;
+  if (!d.data.length) { tb.replaceChildren(); const tr = el('tr'); const td = el('td', 'g-flat', 'Connect Peec AI to see the top rankings.'); td.colSpan = 6; tr.append(td); tb.append(tr); return; }
+  const f = S.trMetric, cfg = PM[f]; const groups = trRows(d.data); const n = d3.max(groups, (x) => x[1].length) || 0;
+  const frag = document.createDocumentFragment();
+  for (const [k, list] of groups) {
+    const tr = el('tr'); tr.append(el('td', null, k));
+    for (let i = 0; i < n; i++) {
+      const td = el('td'); const r = list[i];
+      if (r) {
+        const chip = el('span', 'g-chip' + (r.is_own === 'yes' ? ' g-you' : ''), r.brand); chip.title = r.brand + ' · ' + cfg.label + ' ' + SEO.fmt(r[f], cfg.fmt);
+        if (r.is_own === 'yes') chip.append(el('span', 'g-you-tag', 'You'));
+        td.setAttribute('data-source', 'ai_topic_metrics'); td.setAttribute('data-field', f); td.setAttribute('data-where', 'group=' + S.trGroup + '&brand=' + SEO.enc(r.brand) + '&' + S.trGroup + '=' + SEO.enc(k));
+        td.append(chip);
+      }
+      tr.append(td);
+    }
+    frag.append(tr);
+  }
+  tb.replaceChildren(frag);
+});
 S.bpView = 'gaps';
 document.querySelectorAll('#bp-view [data-bp]').forEach((b) => b.addEventListener('click', () => {
   S.bpView = b.dataset.bp; document.querySelectorAll('#bp-view [data-bp]').forEach((x) => x.classList.toggle('g-on', x === b)); dash.draw('ai-bp');
 }));
+dash.draw('bp-note', (p) => {
+  const d = dash.data('ai_src_brand_prompts'); const all = d.status === 'ok' && d.data.length && d.data[0].all_prompts === 'yes';
+  p.textContent = all ? 'None of the ' + d.data.length + ' tracked Peec AI prompts mentions G2G (they are all non-branded), so every tracked prompt is shown. Add branded prompts in Peec AI, or name a tag in PEEC_BRAND_PROMPT_TAG, to see brand prompts only.' : '';
+});
 dash.draw('ai-bp', (tb) => {
   const d = dash.data('ai_brand_prompts'); if (statusMsg(tb, d, 10)) return;
   const rows = S.bpView === 'gaps' ? d.data.filter((r) => r.opportunity_rank < 5) : d.data;
   fillTable(tb, sorted('ai-bp', rows), [{ f: 'prompt' }, { f: 'prompt_type' }, { f: 'top_platform' },
     { f: 'g2g_mentioned', render: (r, td) => td.append(pill(r.g2g_mentioned === 'yes' ? 'Yes' : 'No', r.g2g_mentioned === 'yes' ? 'g-good' : 'g-bad')) },
-    { f: 'g2g_position', fmt: 'pos', n: 1 }, { f: 'visibility_pct', fmt: 'p1', n: 1 }, chgCell('visibility_change', 'up', 'pp'),
+    { f: 'g2g_position', fmt: 'pos', n: 1 }, { f: 'visibility_pct', fmt: 'p1', n: 1 }, chgCell('visibility_change', 'up', 'pct'),
     { f: 'g2g_cited', render: (r, td) => td.append(pill(r.g2g_cited === 'yes' ? 'Yes' : 'No', r.g2g_cited === 'yes' ? 'g-good' : 'g-flat')) },
     { f: 'top_brand' }, { f: 'opportunity', render: (r, td) => td.append(pill(r.opportunity, toneOf[r.opportunity_level])) }], { empty: 'No content gaps in the tracked brand prompts.' });
 });

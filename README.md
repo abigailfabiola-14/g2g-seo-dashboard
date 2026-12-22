@@ -147,7 +147,7 @@ What it downloads (daily, so every figure follows the selected period): brands (
 - Citations = times your g2g.com pages were cited as a source. Competitor citations come from their domains in Peec.
 - SEO Ranking vs AI Visibility: each prompt's landing page is your URL cited most for it, and its keyword is that URL's Main Keyword sharing most words with the prompt.
 - When the selected period ends on the latest day, Peec AI data up to today is included.
-The AI referral users KPI and the Weekly Snapshot AI table still use sample GA4 data. Run only Peec AI: `node sync/run-all.js peec`.
+The AI referral traffic KPI is GA4 sessions whose session source matches `GA4_AI_SOURCE_REGEX` (default: chatgpt, openai, perplexity, gemini.google, copilot, claude.ai, meta.ai, grok, deepseek, mistral, you.com, phind), downloaded by the GA4 sync into `ga4_ai_referrals_daily.json`. The Performance matrix and Top rankings use Peec AI's topics and prompt tags. The Weekly Snapshot AI table still uses sample data. Run only Peec AI: `node sync/run-all.js peec`.
 
 ## Replacing the sample data
 

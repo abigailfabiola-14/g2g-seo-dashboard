@@ -73,6 +73,22 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 .g-kpi-v{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);font-variant-numeric:tabular-nums;line-height:1.15;min-height:1.15em}
 .g-kpi-s{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
 .g-chg{font-variant-numeric:tabular-nums;font-weight:var(--cds-font-weight-medium)}
+.g-note-auto:empty{display:none}
+.g-ck{position:relative;display:inline-block}
+.g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.g-ck-btn::after{content:'▾';font-size:10px;opacity:.7}
+.g-ck-btn.g-ck-on{text-decoration:underline}
+.g-ck-pop{position:fixed;z-index:1000;min-width:220px;max-height:320px;overflow:auto;background:var(--color-panel);color:var(--color-fg);border:1px solid var(--color-border-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px;font-weight:400;text-align:left;white-space:nowrap}
+.g-ck-pop label{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px}
+.g-ck-pop label:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+.g-ck-act{display:flex;gap:12px;padding:2px 6px 6px;border-bottom:1px solid var(--color-border-line);margin-bottom:4px}
+.g-ck-act button{font:inherit;font-size:12px;background:none;border:0;padding:0;cursor:pointer;color:inherit;text-decoration:underline}
+.g-rank td{padding:4px 3px}
+.g-chip{display:inline-flex;align-items:center;gap:6px;width:100%;min-width:96px;justify-content:center;padding:6px 8px;border-radius:8px;font-size:13px;white-space:nowrap;background:color-mix(in srgb,currentColor 6%,transparent)}
+.g-chip.g-you{background:color-mix(in srgb,var(--g-you) 22%,transparent)}
+.g-chip .g-you-tag{font-size:11px;padding:1px 5px;border-radius:5px;color:var(--g-you);background:color-mix(in srgb,var(--g-you) 18%,transparent)}
+.g-chip-sw{display:inline-block;width:10px;height:10px;border-radius:50%;background:color-mix(in srgb,currentColor 12%,transparent);margin-right:6px;vertical-align:middle}
+.g-you-sw{background:color-mix(in srgb,var(--g-you) 40%,transparent)}
 .g-src{font-size:10px;line-height:1.2;color:var(--color-fg-muted);font-weight:400;white-space:nowrap}
 .g-tier{font-weight:600}
 .g-good{color:var(--color-ok)}.g-bad{color:var(--color-bad)}.g-warnc{color:var(--color-warn)}.g-flat{color:var(--color-fg-muted)}
@@ -353,11 +369,11 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
   <section class="g-sec" id="ai" role="tabpanel" hidden>
     <div><h2 class="g-h2">AI Visibility</h2><p class="g-purpose">G2G visibility and citations across AI search platforms (Peec AI, GSC generative AI data). Metrics stay specific to their provider and platform.</p></div>
     <div class="g-grid" id="ai-kpis">
-      <div class="g-card" id="ai-k-vis" data-embeddable><span class="g-kpi-l">AI Visibility (avg of platforms)</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=visibility" data-fmt="p1"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="ai_kpis" data-field="change" data-where="key=visibility" data-good="up" data-fmt="pp">—</span><span>vs previous Peec AI period</span></span></div>
+      <div class="g-card" id="ai-k-vis" data-embeddable><span class="g-kpi-l">AI Visibility (avg of platforms)</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=visibility" data-fmt="p1"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="ai_kpis" data-field="change" data-where="key=visibility" data-good="up" data-fmt="pct">—</span><span>vs previous Peec AI period</span></span></div>
       <div class="g-card" id="ai-k-cit" data-embeddable><span class="g-kpi-l">AI Citations</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=citations" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="ai_kpis" data-field="change" data-where="key=citations" data-good="up" data-fmt="pct">—</span><span>vs previous Peec AI period</span></span></div>
       <div class="g-card" id="ai-k-prompts" data-embeddable><span class="g-kpi-l">Prompts where G2G is cited</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=prompts_cited" data-fmt="num"></span><span class="g-kpi-s"><span>of</span><span data-draw="v" data-source="ai_kpis" data-field="prev" data-where="key=prompts_cited" data-fmt="num">—</span><span>tracked prompts</span></span></div>
       <div class="g-card" id="ai-k-pages" data-embeddable><span class="g-kpi-l">Cited landing pages</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=cited_pages" data-fmt="num"></span><span class="g-kpi-s"><span>distinct URLs across platforms</span></span></div>
-      <div class="g-card" id="ai-k-ref" data-embeddable><span class="g-kpi-l">AI referral users · G2G (latest week)</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=referral_users" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="ai_kpis" data-field="change" data-where="key=referral_users" data-good="up" data-fmt="pct">—</span><span>week over week · GA4</span></span></div>
+      <div class="g-card" id="ai-k-ref" data-embeddable><span class="g-kpi-l">AI referral traffic (sessions)</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="ai_kpis" data-field="value" data-where="key=referral_traffic" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="ai_kpis" data-field="change" data-where="key=referral_traffic" data-good="up" data-fmt="pct">—</span><span data-draw="cmp-label">—</span><span>· GA4, from ChatGPT, Perplexity, Gemini, Copilot, Claude and other AI assistants</span></span></div>
     </div>
     <div class="g-card" id="ai-rank-vs" data-embeddable>
       <h3 class="g-h3">SEO Ranking vs AI Visibility</h3>
@@ -376,7 +392,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
       <div class="g-card" id="ai-platforms-card" data-embeddable>
         <h3 class="g-h3">By AI platform</h3>
         <div class="g-tw"><table class="g-t" data-source="ai_platforms" data-row-key="platform">
-          <thead><tr><th data-field="platform">Platform</th><th class="n" data-field="visibility_pct">Visibility</th><th class="n" data-field="change_pp">Δ</th><th class="n" data-field="citations">Citations</th><th class="n" data-field="cited_urls">Cited URLs</th><th class="n" data-field="brand_mentions">Brand mentions</th></tr></thead>
+          <thead><tr><th data-field="platform">Platform</th><th class="n" data-field="visibility_pct">Visibility</th><th class="n" data-field="change_pct">Δ</th><th class="n" data-field="citations">Citations</th><th class="n" data-field="cited_urls">Cited URLs</th><th class="n" data-field="brand_mentions">Brand mentions</th></tr></thead>
           <tbody data-draw="ai-platforms"></tbody>
         </table></div>
       </div>
@@ -392,7 +408,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
       <div class="g-card" id="ai-gap-card" data-embeddable>
         <h3 class="g-h3">Prompts where competitors are cited but G2G is not</h3>
         <div class="g-tw"><table class="g-t" data-source="ai_src_prompts" data-row-key="prompt">
-          <thead><tr><th data-field="prompt">Prompt</th><th data-field="top_competitor">Competitor cited</th><th data-field="top_platform">Platform</th><th class="n" data-field="ai_visibility_pct">G2G visibility</th></tr></thead>
+          <thead><tr><th data-field="prompt">Prompt</th><th data-field="cited_competitor">Competitor cited</th><th data-field="competitor_platform">Platform</th><th class="n" data-field="ai_visibility_pct">G2G visibility</th></tr></thead>
           <tbody data-draw="ai-gap"></tbody>
         </table></div>
       </div>
@@ -412,9 +428,50 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
         <tbody data-draw="bm-body"></tbody>
       </table></div>
     </div>
+    <div class="g-card" id="ai-perf-matrix" data-embeddable>
+      <div class="g-card-head">
+        <div><h3 class="g-h3">Performance matrix · Peec AI</h3><p class="g-purpose">G2G by topic and prompt tag in the selected period. Darker cells are stronger; for position, lower (named earlier) is stronger. A prompt with several tags counts under each.</p></div>
+        <div class="g-btn-row">
+          <div class="g-btn-row" id="pm-metric" role="group" aria-label="Matrix metric">
+            <button type="button" class="g-btn g-on" data-m="share_of_voice_pct">SoV</button>
+            <button type="button" class="g-btn" data-m="visibility_pct">Visibility</button>
+            <button type="button" class="g-btn" data-m="avg_position">Position</button>
+            <button type="button" class="g-btn" data-m="sentiment">Sentiment</button>
+          </div>
+          <span id="pm-cols"></span>
+          <button type="button" class="g-btn" id="pm-swap">Switch axis</button>
+        </div>
+      </div>
+      <div class="g-tw"><table class="g-t g-matrix" data-source="ai_topic_metrics">
+        <thead data-draw="pm-head" data-source="ai_topic_metrics"></thead>
+        <tbody data-draw="pm-body"></tbody>
+      </table></div>
+    </div>
+    <div class="g-card" id="ai-top-rankings" data-embeddable>
+      <div class="g-card-head">
+        <div><h3 class="g-h3">Top rankings · Peec AI</h3><p class="g-purpose">Leading brands per topic or tag in the selected period, best first. Hover a brand for its value.</p></div>
+        <div class="g-btn-row">
+          <div class="g-btn-row" id="tr-metric" role="group" aria-label="Ranking metric">
+            <button type="button" class="g-btn g-on" data-m="share_of_voice_pct">SoV</button>
+            <button type="button" class="g-btn" data-m="visibility_pct">Visibility</button>
+            <button type="button" class="g-btn" data-m="avg_position">Position</button>
+            <button type="button" class="g-btn" data-m="sentiment">Sentiment</button>
+          </div>
+          <div class="g-btn-row" id="tr-group" role="group" aria-label="Rows">
+            <button type="button" class="g-btn g-on" data-g="topic">By topics</button>
+            <button type="button" class="g-btn" data-g="tag">By tags</button>
+          </div>
+        </div>
+      </div>
+      <div class="g-tw"><table class="g-t g-rank" data-source="ai_topic_metrics">
+        <thead data-draw="tr-head" data-source="ai_topic_metrics"></thead>
+        <tbody data-draw="tr-body"></tbody>
+      </table></div>
+      <div class="g-legend"><span><i class="g-chip-sw g-you-sw"></i>Your brand</span><span><i class="g-chip-sw"></i>Other brands</span></div>
+    </div>
     <div class="g-card" id="ai-brand-prompts" data-embeddable>
       <div class="g-card-head">
-        <div><h3 class="g-h3">Brand prompts · content opportunities</h3><p class="g-purpose">Prompts about G2G, comparisons and the category. Gaps are where content could earn a mention or citation.</p></div>
+        <div><h3 class="g-h3">Brand prompts · content opportunities</h3><p class="g-purpose">Prompts about G2G, comparisons and the category. Gaps are where content could earn a mention or citation. Platform = where G2G is most visible for the prompt.</p><p class="g-purpose g-note-auto" data-draw="bp-note" data-source="ai_src_brand_prompts"></p></div>
         <div class="g-btn-row" id="bp-view" role="group" aria-label="Brand prompts shown">
           <button type="button" class="g-btn g-on" data-bp="gaps">Content gaps</button>
           <button type="button" class="g-btn" data-bp="all">All brand prompts</button>

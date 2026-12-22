@@ -232,6 +232,15 @@ dash.loader('ga4_partner_referrals_daily', {
     return { data, columns: ['date', 'landing_page', 'source', 'sessions'], meta: (answer.meta || []).concat(answer.filter ? [{ label: 'GA4 filter', value: answer.filter }] : []) };
   }
 });
+dash.loader('ga4_ai_referrals_daily', {
+  description: 'Expands the file (one sessions and users array per AI session source, starting at "start") into one row per day and source.',
+  fn: ({ answer }) => {
+    const d0 = Date.parse(answer.start + 'T00:00:00Z'); const data = [];
+    const dates = []; for (let i = 0; i < answer.days; i++) dates.push(new Date(d0 + i * 864e5).toISOString().slice(0, 10));
+    for (const s of answer.series) for (let i = 0; i < answer.days; i++) if (s.sessions[i]) data.push({ date: dates[i], source: s.source, sessions: s.sessions[i], users: (s.users || [])[i] || 0 });
+    return { data, columns: ['date', 'source', 'sessions', 'users'], meta: (answer.meta || []).concat(answer.filter ? [{ label: 'GA4 filter', value: answer.filter }] : []) };
+  }
+});
 dash.loader('dataforseo_rank_daily', {
   description: 'Expands the file (one daily rank_group array per keyword + ranked URL, starting at "start") into one row per day; landing_page is the ranked URL without its domain.',
   fn: ({ answer }) => {

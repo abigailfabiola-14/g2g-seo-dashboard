@@ -6,7 +6,8 @@
 //   peec_brand_daily.csv          brand × AI platform × day      (visibility, mentions, position, sentiment)
 //   peec_prompt_brand_daily.csv   prompt × brand × day           (own brand always; competitors when mentioned)
 //   peec_own_citations_daily.csv  prompt × platform × own URL × day (citations / retrievals of g2g.com pages)
-//   peec_competitor_citations_daily.csv  prompt × competitor × day (citations of competitor domains)
+//   peec_prompt_channel_own_daily.csv    prompt × AI platform × day, your brand only (visibility, mentions)
+//   peec_competitor_citations_daily.csv  prompt × AI platform × competitor × day (citations of competitor domains)
 const L = require('./lib');
 
 const BASE = 'https://api.peec.ai/customer/v1';
@@ -104,7 +105,7 @@ const MCP_MAP = {
       sentiment: has('sentiment') ? +r.sentiment : null, sentiment_count: has('sentiment_count') ? r.sentiment_count : has('sentiment') ? 1 : 0 };
   }],
   '/reports/urls': ['get_url_report', (r) => ({ url: r.url, date: r.date, prompt: { id: r.prompt_id ?? id(r.prompt) }, model_channel: { id: r.model_channel_id ?? id(r.model_channel) }, citation_count: r.citation_count, retrieval_count: r.retrieval_count })],
-  '/reports/domains': ['get_domain_report', (r) => ({ domain: r.domain, date: r.date, prompt: { id: r.prompt_id ?? id(r.prompt) }, citation_count: r.citation_count, retrieval_count: r.retrieval_count })],
+  '/reports/domains': ['get_domain_report', (r) => ({ domain: r.domain, date: r.date, prompt: { id: r.prompt_id ?? id(r.prompt) }, model_channel: { id: r.model_channel_id ?? id(r.model_channel) }, citation_count: r.citation_count, retrieval_count: r.retrieval_count })],
 };
 async function mcpAll(S, path, body) {
   const [tool, map] = MCP_MAP[path]; const isList = !path.startsWith('/reports/');
@@ -196,8 +197,11 @@ async function run({ full } = {}) {
   // From the earliest "last day" of the four daily files, so a file missed by a failed run is filled in again.
   let from = S.start;
   if (!full) {
-    const lasts = ['peec_brand_daily.csv', 'peec_prompt_brand_daily.csv', 'peec_own_citations_daily.csv', 'peec_competitor_citations_daily.csv'].map((f) => {
-      const t = L.readSynced(f); if (t == null) return ''; const lines = t.trimEnd().split('\n'); return lines.length > 1 ? lines[lines.length - 1].slice(0, 10) : 'empty';
+    const NEED = { 'peec_brand_daily.csv': 'brand_id', 'peec_prompt_brand_daily.csv': 'brand_id', 'peec_own_citations_daily.csv': 'url', 'peec_competitor_citations_daily.csv': 'channel_id', 'peec_prompt_channel_own_daily.csv': 'channel_id' };
+    const lasts = Object.entries(NEED).map(([f, col]) => {
+      const t = L.readSynced(f); if (t == null) return ''; const lines = t.trimEnd().split('\n');
+      if (!lines[0].split(',').includes(col)) return ''; // written by an older version: download it again
+      return lines.length > 1 ? lines[lines.length - 1].slice(0, 10) : 'empty';
     });
     // A file that exists but has no rows (e.g. no competitor citations) doesn't force a full download.
     if (!lasts.includes('')) { const real = lasts.filter((x) => /^\d{4}-/.test(x)).sort(); if (real.length) { from = L.addDays(real[0], -(S.refresh - 1)); if (from < S.start) from = S.start; } }
@@ -218,6 +222,13 @@ async function run({ full } = {}) {
     b2.filter((r) => r.brand && r.date && r.prompt && (ownIds.has(r.brand.id) || +r.mention_count > 0 || +r.visibility_count > 0))
       .map((r) => ({ date: String(r.date).slice(0, 10), prompt_id: r.prompt.id, brand_id: r.brand.id, ...M(r) })), from, S.start);
 
+  // Your brand per prompt and AI platform (where G2G is most visible for each prompt).
+  let n5 = 0;
+  if (ownIds.size) {
+    const b3 = await filtered(S, '/reports/brands', { ...span, dimensions: ['date', 'prompt_id', 'model_channel_id'] }, [{ field: 'brand_id', operator: 'in', values: [...ownIds] }]);
+    n5 = mergeLong('peec_prompt_channel_own_daily.csv', ['date', 'prompt_id', 'channel_id', 'vc', 'vt', 'mc'],
+      b3.filter((r) => r.brand && ownIds.has(r.brand.id) && r.date && r.prompt).map((r) => ({ date: String(r.date).slice(0, 10), prompt_id: r.prompt.id, channel_id: (r.model_channel || r.model || {}).id || '', vc: num(r.visibility_count), vt: num(r.visibility_total), mc: num(r.mention_count) })), from, S.start);
+  }
   let n3 = 0, n4 = 0;
   if (ownDomains.length) {
     const doms = [...new Set(ownDomains.flatMap((d) => [d, 'www.' + d]))];
@@ -227,16 +238,16 @@ async function run({ full } = {}) {
   } else L.log('Peec AI: your brand has no domain in Peec (add one, or set PEEC_OWN_DOMAINS=g2g.com); citations skipped');
   if (compDomain.size) {
     const doms = [...new Set([...compDomain.keys()].flatMap((d) => [d, 'www.' + d]))];
-    const dr = await filtered(S, '/reports/domains', { ...span, dimensions: ['date', 'prompt_id'] }, [{ field: 'domain', operator: 'in', values: doms }]);
+    const dr = await filtered(S, '/reports/domains', { ...span, dimensions: ['date', 'prompt_id', 'model_channel_id'] }, [{ field: 'domain', operator: 'in', values: doms }]);
     const agg = new Map();
     for (const r of dr) {
       const b = compDomain.get(host(r.domain)); if (!b || !r.date || !r.prompt || !(+r.citation_count > 0)) continue;
-      const k = String(r.date).slice(0, 10) + '|' + r.prompt.id + '|' + b; agg.set(k, (agg.get(k) || 0) + +r.citation_count);
+      const k = String(r.date).slice(0, 10) + '|' + r.prompt.id + '|' + ((r.model_channel || r.model || {}).id || '') + '|' + b; agg.set(k, (agg.get(k) || 0) + +r.citation_count);
     }
-    n4 = mergeLong('peec_competitor_citations_daily.csv', ['date', 'prompt_id', 'brand_id', 'citations'],
-      [...agg].map(([k, v]) => { const [date, prompt_id, brand_id] = k.split('|'); return { date, prompt_id, brand_id, citations: v }; }), from, S.start);
-  } else mergeLong('peec_competitor_citations_daily.csv', ['date', 'prompt_id', 'brand_id', 'citations'], [], from, S.start);
-  L.log('Peec AI rows kept: brands', n1, '· prompts', n2, '· own citations', n3, '· competitor citations', n4);
+    n4 = mergeLong('peec_competitor_citations_daily.csv', ['date', 'prompt_id', 'channel_id', 'brand_id', 'citations'],
+      [...agg].map(([k, v]) => { const [date, prompt_id, channel_id, brand_id] = k.split('|'); return { date, prompt_id, channel_id, brand_id, citations: v }; }), from, S.start);
+  } else mergeLong('peec_competitor_citations_daily.csv', ['date', 'prompt_id', 'channel_id', 'brand_id', 'citations'], [], from, S.start);
+  L.log('Peec AI rows kept: brands', n1, '· prompts', n2, '· G2G by prompt+platform', n5, '· own citations', n3, '· competitor citations', n4);
   return { start: S.start, end: S.end, project: S.project || '(from key)', brands: brands.length, prompts: prompts.length };
 }
 

@@ -206,6 +206,14 @@
     "peec_competitor_citations_daily": {
       "file": "peec_competitor_citations_daily.csv",
       "format": "csv"
+    },
+    "ga4_ai_referrals_daily": {
+      "file": "ga4_ai_referrals_daily.json",
+      "format": "json"
+    },
+    "peec_prompt_channel_own_daily": {
+      "file": "peec_prompt_channel_own_daily.csv",
+      "format": "csv"
     }
   }
 }
