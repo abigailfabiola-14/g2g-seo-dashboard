@@ -196,6 +196,7 @@ SEO.comboChart = function (host, rows, series, on, o = {}) {
     const line = (f) => d3.line().defined((r) => r[f] != null).x((r, i) => x(i)).y((r) => a.y(r[f]));
     if (a.s.prev) svg.append('path').datum(rows).attr('d', line('prev_' + a.s.key)).style('fill', 'none').style('stroke', a.s.color).style('opacity', 0.55).style('stroke-width', 1.5).style('stroke-dasharray', '4 3');
     if (a.s.cur) svg.append('path').datum(rows).attr('d', line(a.s.key)).style('fill', 'none').style('stroke', a.s.color).style('stroke-width', 2);
+    if (a.s.cur && a.s.anomaly) rows.forEach((r, i) => { if (r[a.s.anomaly] && r[a.s.key] != null) svg.append('circle').attr('cx', x(i)).attr('cy', a.y(r[a.s.key])).attr('r', 3.5).style('fill', 'var(--cds-chart-status-critical)').style('stroke', 'var(--color-panel)').style('stroke-width', 1); });
   }
   const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
   const tip = tipBox(host);
@@ -371,18 +372,15 @@ document.querySelectorAll('table[data-table]').forEach((t) => {
 });
 
 // ================= 1. Overview
-const OVM = { clicks: { cur: 'clicks', prev: 'prev_clicks', fmt: 'num', tick: (v) => SEO.short(v), an: 'anomaly_clicks', label: 'Daily GSC organic clicks' },
-  position: { cur: 'position', prev: 'prev_position', fmt: 'pos', tick: (v) => v.toFixed(1), invert: true, an: 'anomaly_position', label: 'Daily average position of the Main Keywords: DataForSEO rank, GSC position on days without DataForSEO checks (higher on chart is better)' },
-  revenue: { cur: 'revenue', prev: 'prev_revenue', fmt: 'usd', tick: (v) => '$' + SEO.short(v), an: 'anomaly_revenue', label: 'Daily GA4 organic revenue' } };
-document.querySelectorAll('#ov-metric [data-metric]').forEach((b) => b.addEventListener('click', () => {
-  S.ovMetric = b.dataset.metric;
-  document.querySelectorAll('#ov-metric [data-metric]').forEach((x) => x.classList.toggle('g-on', x === b));
-  dash.draw('ov-chart');
-}));
+lineToggles('ov', ['clicks', 'position'], 'ov-chart');
 dash.draw('ov-chart', (host) => {
   const d = dash.data('overview_daily'); if (failed(host, d)) return;
-  const o = OVM[S.ovMetric];
-  SEO.lineChart(host, d.data, { cur: o.cur, prev: o.prev, fmt: o.fmt, tick: o.tick, invert: o.invert, anomaly: o.an, label: o.label });
+  SEO.comboChart(host, d.data, [
+    { key: 'clicks', label: 'Clicks', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[0], anomaly: 'anomaly_clicks' },
+    { key: 'impressions', label: 'Impressions', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[1], anomaly: 'anomaly_impressions' },
+    { key: 'position', label: 'Avg. position', fmt: 'pos', tick: (v) => v.toFixed(1), invert: true, color: dash.colors[2], anomaly: 'anomaly_position' },
+    { key: 'revenue', label: 'Revenue', fmt: 'usd', tick: (v) => '$' + SEO.short(v), color: dash.colors[3], anomaly: 'anomaly_revenue' },
+  ], S.lines.ov, { label: 'Daily GSC clicks and impressions, average position of the Main Keywords and GA4 organic revenue' });
 });
 dash.draw('ov-attn', (host) => {
   const d = dash.data('attention'); if (failed(host, d)) return;

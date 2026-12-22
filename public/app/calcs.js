@@ -42,8 +42,8 @@ dash.calc('overview_daily', {
     for (const x of dataforseo_rank_daily) { if (x.rank == null) continue; const o = rank.get(x.date) || { s: 0, n: 0 }; o.s += x.rank; o.n++; rank.set(x.date, o); }
     const mk = new Set(main_keyword_assignments.map((m) => m.main_keyword + '\u0001' + m.landing_page)); const gsc = new Map();
     for (const x of gsc_query_page_daily) { if (x.position == null || !(x.impressions > 0) || !mk.has(x.query + '\u0001' + x.landing_page)) continue; const o = gsc.get(x.date) || { s: 0, n: 0 }; o.s += x.position * x.impressions; o.n += x.impressions; gsc.set(x.date, o); }
-    const by = new Map(site_daily.map((x) => { const k = rank.get(x.date) || gsc.get(x.date); return [x.date, { clicks: +x.gsc_clicks, position: k ? Math.round((k.s / k.n) * 100) / 100 : null, revenue: +x.ga4_organic_revenue }]; }));
-    return SEO.dailySeries(by, P, ['clicks', 'position', 'revenue']);
+    const by = new Map(site_daily.map((x) => { const k = rank.get(x.date) || gsc.get(x.date); return [x.date, { clicks: +x.gsc_clicks, impressions: x.gsc_impressions == null || x.gsc_impressions === '' ? null : +x.gsc_impressions, position: k ? Math.round((k.s / k.n) * 100) / 100 : null, revenue: +x.ga4_organic_revenue }]; }));
+    return SEO.dailySeries(by, P, ['clicks', 'impressions', 'position', 'revenue']);
   },
 });
 
