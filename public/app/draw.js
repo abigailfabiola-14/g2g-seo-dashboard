@@ -165,8 +165,8 @@ SEO.lineChart = function (host, rows, o) {
     .on('pointerleave', () => { tip.hidden = true; guide.style('display', 'none'); dot.style('display', 'none'); });
 };
 
-// Two metrics on one chart, each with its comparison line; a left and a right axis; lines shown or hidden by toggle buttons.
-// series: [{ key, label, fmt, tick, invert, color }] (first on the left axis, second on the right); on: Set of visible line ids (key, 'prev_' + key).
+// Up to three metrics on one chart, each with its comparison line and its own axis (the first visible on the left, the others on the right);
+// lines shown or hidden by toggle buttons. series: [{ key, label, fmt, tick, invert, color }]; on: Set of visible line ids (key, 'prev_' + key).
 SEO.comboChart = function (host, rows, series, on, o = {}) {
   host.replaceChildren();
   const vis = series.map((s, i) => ({ ...s, i, cur: on.has(s.key), prev: on.has('prev_' + s.key) })).filter((s) => s.cur || s.prev);
@@ -182,12 +182,14 @@ SEO.comboChart = function (host, rows, series, on, o = {}) {
     y.nice(5); const ticks = y.ticks(5);
     return { s, y, ticks, side: n === 0 ? 'l' : 'r', w: measureTicks(svg, ticks.map(s.tick)) + 10 };
   });
-  m.l = axes[0].w; if (axes[1]) m.r = axes[1].w;
+  m.l = axes[0].w;
+  // Right-hand axes sit side by side; each label column starts after the previous one.
+  let rw = 0; for (const a of axes.slice(1)) { a.off = rw; rw += a.w; } if (rw) m.r = rw;
   axes.forEach((a) => a.y.range([H - m.b, m.t]));
   const x = d3.scaleLinear().domain([0, Math.max(1, rows.length - 1)]).range([m.l, W - m.r]);
   for (const a of axes) for (const t of a.ticks) {
     if (a.side === 'l') svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', a.y(t)).attr('y2', a.y(t)).style('stroke', 'var(--cds-chart-grid)');
-    svg.append('text').attr('x', a.side === 'l' ? m.l - 6 : W - m.r + 6).attr('y', a.y(t)).attr('dy', '0.32em').attr('text-anchor', a.side === 'l' ? 'end' : 'start').style('fill', axes.length > 1 ? a.s.color : null).text(a.s.tick(t));
+    svg.append('text').attr('x', a.side === 'l' ? m.l - 6 : W - m.r + 6 + a.off).attr('y', a.y(t)).attr('dy', '0.32em').attr('text-anchor', a.side === 'l' ? 'end' : 'start').style('fill', axes.length > 1 ? a.s.color : null).text(a.s.tick(t));
   }
   xTicks(svg, rows, x, H, m.b, W, (r) => SEO.fmt(r.date, 'dshort'));
   for (const a of axes) {
@@ -287,7 +289,7 @@ syncPeriod();
 const FDEF = { kp: { kp_q: '', kp_mode: 'contains', kp_logic: 'and', kp_q2: '', kp_mode2: 'contains', kp_tier: '', kp_sel: '' },
   kw: { kw_q: '', kw_mode: 'contains', kw_url: '', kw_url_mode: 'contains', kw_page: '', kw_vmin: '', kw_vmax: '', kw_pmin: '', kw_pmax: '', kw_sel: '' },
   rv: { rv_q: '', rv_mode: 'contains', rv_logic: 'and', rv_q2: '', rv_mode2: 'contains', rv_sel: '' },
-  cb: { cb_q: '', cb_mode: 'contains', cb_logic: 'and', cb_q2: '', cb_mode2: 'contains' },
+  cb: { cb_q: '', cb_mode: 'contains', cb_logic: 'and', cb_q2: '', cb_mode2: 'contains', cb_tier: '' },
   te: { te_type: '', te_sev: '', te_src: '', te_status: '', te_url: '' } };
 function syncInputs() {
   const p = dash.params();
@@ -405,13 +407,20 @@ dash.draw('ov-events', (tb) => {
 
 // ================= 2. Keypages
 dash.draw('kp-chart-label', (n) => { const p = dash.params(); n.textContent = p.kp_sel ? p.kp_sel : (p.kp_q || p.kp_q2) ? 'filtered priority pages' : 'all priority pages'; });
-lineToggles('kp', ['clicks', 'prev_clicks', 'impressions', 'prev_impressions'], 'kp-chart');
+lineToggles('kp', ['clicks', 'impressions', 'position'], 'kp-chart');
 dash.draw('kp-chart', (host) => {
   const d = dash.data('keypages_daily'); if (failed(host, d)) return;
   SEO.comboChart(host, d.data, [
     { key: 'clicks', label: 'Clicks', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[0] },
     { key: 'impressions', label: 'Impressions', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[1] },
-  ], S.lines.kp, { label: 'Daily GSC clicks and impressions for the selected landing pages' });
+    { key: 'position', label: 'Avg. position', fmt: 'pos', tick: (v) => v.toFixed(1), invert: true, color: dash.colors[2] },
+  ], S.lines.kp, { label: 'Daily GSC clicks, impressions and average position for the selected landing pages' });
+});
+dash.draw('tier-sel', (sel) => {
+  const d = dash.data('main_keyword_assignments');
+  const tiers = d.status === 'ok' ? [...new Set(d.data.map((r) => r.tier).filter(Boolean))].sort() : [];
+  sel.replaceChildren(new Option('All tiers', ''), ...tiers.map((t) => new Option(t, t)), new Option('Not in tier list', 'none'));
+  sel.value = dash.params()[sel.dataset.param] || '';
 });
 dash.draw('kp-tier-sel', (sel) => {
   const d = dash.data('main_keyword_assignments');
@@ -429,8 +438,8 @@ dash.draw('kp-table', (tb) => {
   const sel = dash.params().kp_sel;
   const rows = sorted('kp-table', S.sort['kp-table'] ? d.data : d.data.slice().sort((a, b) => b.clicks - a.clicks || b.main_keywords - a.main_keywords));
   fillTable(tb, rows, [
-    { f: 'landing_page', cls: 'g-url', render: (r, td) => { td.append(el('span', 'g-caret', r.main_keywords ? (S.expanded.has(r.landing_page) ? '▾' : '▸') : ''), document.createTextNode(r.landing_page)); if (r.product) td.append(el('div', 'g-flat', r.product)); } },
     { f: 'tier', render: (r, td) => { if (r.tier) td.append(pill(r.tier, 'g-tier')); else td.textContent = '—'; } },
+    { f: 'landing_page', cls: 'g-url', render: (r, td) => { td.append(el('span', 'g-caret', r.main_keywords ? (S.expanded.has(r.landing_page) ? '▾' : '▸') : ''), document.createTextNode(r.landing_page)); if (r.product) td.append(el('div', 'g-flat', r.product)); } },
     { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('change_pct', 'up'),
     { f: 'impressions', fmt: 'num', n: 1 }, { f: 'prev_impressions', fmt: 'num', n: 1 }, chgCell('impressions_change_pct', 'up'),
     posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'),
@@ -482,14 +491,15 @@ dash.draw('kw-chart-label', (n) => {
   const d = dash.data('keyword_daily'); const r = d.status === 'ok' && d.data[0];
   n.textContent = !r ? '—' : r.query ? '“' + r.query + '” on ' + r.landing_page : 'all ' + SEO.fmt(r.pairs, 'num') + ' keyword–URL pairs in the table';
 });
-lineToggles('kw', ['position', 'prev_position', 'impressions', 'prev_impressions'], 'kw-chart');
+lineToggles('kw', ['position', 'impressions', 'clicks'], 'kw-chart');
 document.querySelectorAll('#kw-all').forEach((b) => b.addEventListener('click', () => dash.setParams({ kw_sel: '' })));
 dash.draw('kw-chart', (host) => {
   const d = dash.data('keyword_daily'); if (failed(host, d)) return;
   SEO.comboChart(host, d.data, [
     { key: 'position', label: 'Avg. position', fmt: 'pos', tick: (v) => v.toFixed(1), invert: true, color: dash.colors[0] },
     { key: 'impressions', label: 'Impressions', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[1] },
-  ], S.lines.kw, { label: 'Daily average position and GSC impressions' });
+    { key: 'clicks', label: 'Clicks', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[2] },
+  ], S.lines.kw, { label: 'Daily average position, GSC impressions and clicks' });
 });
 dash.draw('kw-table', (tb) => {
   const d = dash.data('keyword_table'); if (statusMsg(tb, d, 12)) return;
@@ -529,8 +539,8 @@ dash.draw('rv-table', (tb) => {
 // ================= 5. Combined
 dash.draw('cb-table', (tb) => {
   const d = dash.data('combined_table'); if (statusMsg(tb, d, 10)) return;
-  fillTable(tb, sorted('cb-table', d.data), [urlCell('landing_page'), { f: 'clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'), { f: 'avg_position', fmt: 'pos', n: 1 },
-    { f: 'revenue', fmt: 'usd', n: 1 }, chgCell('revenue_change_pct', 'up'), { f: 'ai_visibility', fmt: 'p1', n: 1 }, { f: 'referring_domains', fmt: 'num', n: 1 },
+  fillTable(tb, sorted('cb-table', d.data), [{ f: 'tier', render: (r, td) => { if (r.tier) td.append(pill(r.tier, 'g-tier')); else td.textContent = '–'; } }, urlCell('landing_page'), { f: 'clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'), { f: 'avg_position', fmt: 'pos', n: 1 },
+    { f: 'revenue', fmt: 'usd', n: 1 }, chgCell('revenue_change_pct', 'up'), { f: 'ai_visibility', fmt: 'p1', n: 1 },
     { f: 'technical_alerts', n: 1, render: (r, td) => { td.textContent = SEO.fmt(r.technical_alerts, 'num'); if (r.technical_alerts >= 2) td.className = 'n g-bad'; } },
     { f: 'signal', render: (r, td) => td.append(pill(r.signal, toneOf[r.signal_level])) }]);
 });
@@ -706,14 +716,37 @@ dash.draw('te-type-sel', (sel) => {
   sel.replaceChildren(new Option('All types', ''), ...types.map((t) => new Option(t, t)));
   sel.value = dash.params().te_type || '';
 });
+const TE_STATUS = ['Open', 'In Progress', 'On Hold', 'Raised Issue', 'Monitoring', 'Resolved', 'Won’t Fix'];
+const TE_SEV = ['Critical', 'High', 'Medium', 'Low'];
+S.teEdit = null;
 dash.draw('te-register', (tb) => {
-  const d = dash.data('technical_register'); if (statusMsg(tb, d, 10)) return;
+  const d = dash.data('technical_register'); if (statusMsg(tb, d, 12)) return;
   const sevT = { Critical: 'g-bad', High: 'g-bad', Medium: 'g-warnc', Low: 'g-flat' };
+  const stT = { Resolved: 'g-good', 'In Progress': 'g-warnc', Monitoring: 'g-warnc', 'On Hold': 'g-warnc', 'Raised Issue': 'g-bad' };
+  const editing = (r) => S.teEdit === r.issue_id; const inputs = {};
+  const sel = (f, opts, r, td) => { const s = el('select', 'dash-select'); s.setAttribute('aria-label', f); opts.forEach((o) => s.append(new Option(o, o))); if (r[f] && !opts.includes(r[f])) s.append(new Option(r[f], r[f])); s.value = r[f] || opts[0]; inputs[f] = s; td.append(s); };
+  const txt = (f, r, td, ph, area) => { const i = el(area ? 'textarea' : 'input', 'g-in'); if (area) i.rows = 2; i.value = r[f] || ''; i.placeholder = ph; i.setAttribute('aria-label', f); inputs[f] = i; td.append(i); };
   fillTable(tb, sorted('te-register', d.data), [{ f: 'issue' }, { f: 'source' }, { f: 'issue_type' }, { f: 'affected_urls', fmt: 'num', n: 1 },
-    { f: 'severity', render: (r, td) => td.append(pill(r.severity, sevT[r.severity])) }, { f: 'first_detected', fmt: 'date' },
-    { f: 'status', render: (r, td) => td.append(pill(r.status, r.status === 'Resolved' ? 'g-good' : r.status === 'In Progress' ? 'g-warnc' : 'g-flat')) }, { f: 'owner' },
+    { f: 'severity', render: (r, td) => (editing(r) ? sel('severity', TE_SEV, r, td) : td.append(pill(r.severity, sevT[r.severity]))) }, { f: 'first_detected', fmt: 'date' },
+    { f: 'status', render: (r, td) => {
+      if (editing(r)) return sel('status', TE_STATUS, r, td);
+      td.append(pill(r.status, stT[r.status] || 'g-flat'));
+      if (r.status === 'Resolved' && r.resolved_date) td.append(el('div', 'g-flat', SEO.fmt(r.resolved_date, 'date')));
+    } },
+    { f: 'owner', render: (r, td) => (editing(r) ? txt('owner', r, td, 'Owner') : (td.textContent = r.owner || '—')) },
+    { f: 'notes', render: (r, td) => { if (editing(r)) return txt('notes', r, td, 'Note or comment', true); td.textContent = r.notes || '—'; td.style.whiteSpace = 'pre-line'; } },
     { f: 'landing_pages', cls: 'g-url', render: (r, td) => { td.textContent = r.landing_pages ? r.landing_pages.replace(/ \| /g, '\n') : '—'; td.style.whiteSpace = 'pre-line'; } },
-    chgCell('linked_clicks_change_pct', 'up')]);
+    chgCell('linked_clicks_change_pct', 'up'),
+    { f: '', render: (r, td) => editCell(td, editing(r),
+      () => { S.teEdit = r.issue_id; dash.draw('te-register'); },
+      async () => {
+        const v = { status: inputs.status.value, severity: inputs.severity.value, owner: inputs.owner.value.trim(), notes: inputs.notes.value.trim(), updated: todayISO() };
+        v.resolved_date = v.status === 'Resolved' ? (r.status === 'Resolved' && r.resolved_date ? r.resolved_date : todayISO()) : '';
+        const ok = await teamWrite((db) => db.doc('data/team/technical_edits/' + r.issue_id).set(v), 'te-msg');
+        if (ok) { S.teEdit = null; dash.draw('te-register'); }
+      },
+      () => { S.teEdit = null; dash.draw('te-register'); }) },
+  ]);
 });
 
 // ================= 9. Findings & actions
@@ -739,28 +772,45 @@ async function teamWrite(fn, msgId) {
   document.querySelectorAll('#' + msgId).forEach((m) => { m.hidden = ok; });
   return ok;
 }
+const AC_STATUS = ['Not Started', 'In Progress', 'Completed', 'On Hold', 'Raised Issue', 'Blocked', 'Monitoring', 'Not Doing'];
+const acTone = { Completed: 'g-good', 'In Progress': 'g-warnc', Monitoring: 'g-warnc', 'On Hold': 'g-warnc', 'Raised Issue': 'g-bad', Blocked: 'g-bad', 'Not Doing': 'g-flat', 'Not Started': 'g-flat' };
+S.acEdit = null;
+// One Edit / Save / Cancel cell; fields: { key: input element }.
+function editCell(td, editing, onEdit, onSave, onCancel) {
+  td.style.whiteSpace = 'nowrap';
+  const btn = (label, on, fn) => { const b = el('button', 'g-btn' + (on ? ' g-on' : ''), label); b.type = 'button'; b.style.marginRight = '4px'; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); td.append(b); return b; };
+  if (!editing) { btn('Edit', false, onEdit); return; }
+  btn('Save', true, onSave); btn('Cancel', false, onCancel);
+}
 dash.draw('ac-actions', (tb) => {
-  const d = dash.data('actions_all'); if (statusMsg(tb, d, 8)) return;
+  const d = dash.data('actions_all'); if (statusMsg(tb, d, 9)) return;
   const rows = d.data.filter((r) => !acStatus || r.status === acStatus);
-  const stT = { Completed: 'g-good', 'In Progress': 'g-warnc', 'Not Started': 'g-flat' };
+  const editing = (r) => S.acEdit === r.action_id; const inputs = {};
   fillTable(tb, sorted('ac-actions', rows), [
     { f: 'finding_issue', render: (r, td) => { const a = el('div', 'g-flat', (r.finding_issue || 'finding not found') + (r.origin === 'file' ? ' · sample' : '')); td.append(a, el('div', null, r.action)); } },
     { f: 'category' }, urlCell('landing_page'), { f: 'owner' },
     { f: 'implementation_date', render: (r, td) => { td.textContent = r.implementation_date ? SEO.fmt(r.implementation_date, 'date') : '—'; } },
     { f: 'follow_up_date', render: (r, td) => { td.textContent = r.follow_up_date ? SEO.fmt(r.follow_up_date, 'date') : '—'; } },
     { f: 'status', render: (r, td) => {
-      if (r.origin !== 'page') { td.append(pill(r.status, stT[r.status])); return; }
-      const s = el('select', 'dash-select'); s.setAttribute('aria-label', 'Status of ' + r.action_id);
-      ['Not Started', 'In Progress', 'Completed'].forEach((o) => s.append(new Option(o, o))); s.value = r.status || 'Not Started';
-      s.addEventListener('change', () => teamWrite((db) => db.doc('data/team/seo_actions/' + r.doc_id).update({ status: s.value }), 'action-upd-msg'));
-      td.append(s);
+      if (!editing(r)) { td.append(pill(r.status || 'Not Started', acTone[r.status] || 'g-flat')); return; }
+      const s = el('select', 'dash-select'); s.setAttribute('aria-label', 'Status');
+      AC_STATUS.forEach((o) => s.append(new Option(o, o))); if (r.status && !AC_STATUS.includes(r.status)) s.append(new Option(r.status, r.status));
+      s.value = r.status || 'Not Started'; inputs.status = s; td.append(s);
     } },
     { f: 'outcome', render: (r, td) => {
-      if (r.origin !== 'page') { td.textContent = r.outcome || '—'; return; }
-      const i = el('input', 'g-in'); i.value = r.outcome || ''; i.placeholder = 'Result after follow-up'; i.setAttribute('aria-label', 'Outcome of ' + r.action_id);
-      i.addEventListener('change', () => teamWrite((db) => db.doc('data/team/seo_actions/' + r.doc_id).update({ outcome: i.value }), 'action-upd-msg'));
-      td.append(i);
+      if (!editing(r)) { td.textContent = r.outcome || '—'; td.style.whiteSpace = 'pre-line'; return; }
+      const i = el('textarea', 'g-in'); i.rows = 2; i.value = r.outcome || ''; i.placeholder = 'Result, note or comment'; i.setAttribute('aria-label', 'Outcome'); i.style.minWidth = '220px';
+      inputs.outcome = i; td.append(i);
     } },
+    { f: '', render: (r, td) => editCell(td, editing(r),
+      () => { S.acEdit = r.action_id; dash.draw('ac-actions'); },
+      async () => {
+        const v = { status: inputs.status.value, outcome: inputs.outcome.value.trim(), updated: todayISO() };
+        // Actions added on the page are updated in place; sample-file actions keep their edits separately.
+        const ok = await teamWrite((db) => (r.origin === 'page' ? db.doc('data/team/seo_actions/' + r.doc_id).update(v) : db.doc('data/team/action_edits/' + r.action_id).set(v)), 'action-upd-msg');
+        if (ok) { S.acEdit = null; dash.draw('ac-actions'); }
+      },
+      () => { S.acEdit = null; dash.draw('ac-actions'); }) },
   ]);
 });
 document.querySelectorAll('#form-finding').forEach((f) => f.addEventListener('submit', async (ev) => {

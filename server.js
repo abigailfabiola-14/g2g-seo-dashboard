@@ -44,7 +44,7 @@ function persist() {
 }
 const SEG = /^[A-Za-z0-9_.~:@+-]{1,128}$/;
 // Allowed collections: each browser's presets, the shared findings / actions, and backlink edits / manual backlinks.
-const COLLECTIONS = [/^data\/users\/[A-Za-z0-9_-]{1,64}\/seo\/presets$/, /^data\/team\/seo_findings$/, /^data\/team\/seo_actions$/, /^data\/team\/backlink_edits$/, /^data\/team\/manual_backlinks$/];
+const COLLECTIONS = [/^data\/users\/[A-Za-z0-9_-]{1,64}\/seo\/presets$/, /^data\/team\/seo_findings$/, /^data\/team\/seo_actions$/, /^data\/team\/backlink_edits$/, /^data\/team\/manual_backlinks$/, /^data\/team\/action_edits$/, /^data\/team\/technical_edits$/];
 function splitPath(p, wantDoc) {
   if (typeof p !== 'string') return null;
   const parts = p.split('/');

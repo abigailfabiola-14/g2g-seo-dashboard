@@ -177,3 +177,7 @@ A scheduled job (cron on the server, or a Coolify Scheduled Task) can write fres
 - **Download PDF** on the Weekly Snapshot tab opens the browser's print dialog with only that tab; choose "Save as PDF".
 - Backlink edits and manually added backlinks are stored in `storage/store.json`, separate from the SEMrush file.
 - Filter presets are tied to the browser (a random id in local storage), not to a login.
+
+### Technical SEO notes
+- The KPI "Non-indexable /categories/ URLs" counts crawled URLs matching `https://www.g2g.com/categories/<slug>` (optionally with a trailing slash): no `/offer/` or other sub-paths and no `?` parameters, whose Indexability is Non-Indexable. It reads the `non_indexable_category_urls` column of `screaming_frog_crawls.csv` (sample data until Screaming Frog is connected).
+- Edits made with the Edit buttons on the Technical issue register and the SEO Action Tracker are saved in `storage/` (`data/team/technical_edits`, `data/team/action_edits`) and applied on top of the source files, which stay unchanged.

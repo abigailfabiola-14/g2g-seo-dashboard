@@ -32,6 +32,7 @@
     "cb_logic": "and",
     "cb_q2": "",
     "cb_mode2": "contains",
+    "cb_tier": "",
     "te_type": "",
     "te_sev": "",
     "te_src": "",
@@ -214,6 +215,14 @@
     "peec_prompt_channel_own_daily": {
       "file": "peec_prompt_channel_own_daily.csv",
       "format": "csv"
+    },
+    "action_edits": {
+      "kind": "store",
+      "path": "data/team/action_edits"
+    },
+    "technical_edits": {
+      "kind": "store",
+      "path": "data/team/technical_edits"
     }
   }
 }
