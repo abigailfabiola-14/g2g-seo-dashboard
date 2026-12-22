@@ -54,6 +54,9 @@ window.SEO = (function () {
     x = x.replace(/^\/[a-z]{2}(-[a-z]{2})?(?=\/)/i, '');
     const m = x.match(/^\/offer\/([^/]+)/);
     if (m) x = '/categories/' + m[1];
+    // Any deeper page of a category (e.g. /categories/<slug>/offer/group, /categories/<slug>/offer/<id>) belongs to its category page.
+    const cat = x.match(/^\/categories\/([^/]+)\/.+/);
+    if (cat) x = '/categories/' + cat[1];
     if (x.length > 1) x = x.replace(/\/$/, '');
     return x || '/';
   }

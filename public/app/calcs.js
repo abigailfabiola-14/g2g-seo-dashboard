@@ -239,7 +239,7 @@ dash.calc('ai_src_prompts', {
 });
 dash.calc('ai_src_brand_prompts', {
   title: 'Brand prompts (Peec AI)',
-  description: 'Prompts about your brand: the Peec AI tag named in PEEC_BRAND_PROMPT_TAG, or else prompts that contain your brand name; when no tracked prompt is about the brand, every tracked prompt. Type = the prompt’s Peec tags (without “non-branded”), else its topic. Your mention, position, visibility now and in the comparison period, citation, the platform where you are most visible, the brand with the highest visibility, and sentiment. Sample file until Peec AI is connected.',
+  description: 'Prompts about your brand: the Peec AI tag named in PEEC_BRAND_PROMPT_TAG, or else prompts that contain your brand name; when no tracked prompt is about the brand, every tracked prompt. prompt_type = the prompt’s Peec AI topic (— when it has none); tags = its Peec tags. Your mention, position, visibility now and in the comparison period, citation, the platform where you are most visible, the brand with the highest visibility, and sentiment. Sample file until Peec AI is connected.',
   inputs: ['ai_src_prompt_stats', 'peec_ai_brand_prompts'],
   fn: (stats, sample) => {
     if (!stats || !stats.length) return sample;
@@ -247,7 +247,7 @@ dash.calc('ai_src_brand_prompts', {
     const brand = stats.filter((s) => s.is_brand_prompt === 'yes' && has(s));
     const type = (s) => { const t = String(s.tags || '').split(' | ').filter((x) => x && !/^non-?branded$/i.test(x)).map((x) => x.charAt(0).toUpperCase() + x.slice(1)); return t.length ? t.join(', ') : s.topic || '—'; };
     return (brand.length ? brand : stats.filter(has)).map((s) => ({
-      prompt: s.prompt, prompt_type: type(s), all_prompts: brand.length ? 'no' : 'yes', top_platform: s.top_platform, g2g_mentioned: s.mentions > 0 ? 'yes' : 'no', g2g_position: s.position, prev_g2g_position: s.prev_position,
+      prompt: s.prompt, prompt_type: s.topic || '—', tags: type(s), all_prompts: brand.length ? 'no' : 'yes', top_platform: s.top_platform, g2g_mentioned: s.mentions > 0 ? 'yes' : 'no', g2g_position: s.position, prev_g2g_position: s.prev_position,
       visibility_pct: s.visibility_pct ?? 0, prev_visibility_pct: s.prev_visibility_pct ?? s.visibility_pct ?? 0, g2g_cited: s.citations > 0 ? 'yes' : 'no', top_brand: s.top_brand, sentiment: s.sentiment }));
   },
 });
@@ -407,7 +407,7 @@ dash.calc('keyword_analysis', {
 // ---------- 4. Organic revenue
 dash.calc('revenue_table', {
   title: 'Organic revenue by parent landing page',
-  description: 'GA4 organic revenue summed over URL variants after normalisation (no query string, no locale folder, /offer/<slug> mapped to /categories/<slug>); trend Improving at +3%, Declining at -10%, Investigate in between below -3%.',
+  description: 'GA4 organic revenue summed over URL variants after normalisation (no query string, no locale folder, /offer/<slug> and every /categories/<slug>/… page such as /categories/<slug>/offer/… mapped to /categories/<slug>); trend Improving at +3%, Declining at -10%, Investigate in between below -3%.',
   inputs: ['ga4_landing_revenue_daily'],
   fn: (ga4_landing_revenue_daily) => {
     const p = dash.params(); const P = SEO.period(p); const out = [];
@@ -761,10 +761,10 @@ dash.calc('backlink_table', {
   },
 });
 dash.calc('product_position_trend', {
-  title: 'Weekly GSC average position, top 10 tier-list products per category',
-  description: 'Products and URLs from the Final Tier List; per category the top 10 by tier (T1 first), then by last week’s clicks. Position = GSC average position of the product URL, impression-weighted, per Thursday–Wednesday week for the last 8 complete weeks; change = first week − latest week (positive = improved).',
-  inputs: ['tier_list', 'gsc_page_daily'],
-  fn: (tier_list, gsc_page_daily) => {
+  title: 'Weekly average position, top 10 tier-list products per category',
+  description: 'Products and URLs from the Final Tier List; per category the top 10 by tier (T1 first), then by last week’s clicks. Position per Thursday–Wednesday week for the last 8 complete weeks = mean DataForSEO rank of the product URL’s Main Keywords that week (src_N = DataForSEO); in weeks without DataForSEO checks, the GSC average position of the URL, impression-weighted (src_N = GSC). Change = first week − latest week (positive = improved).',
+  inputs: ['tier_list', 'gsc_page_daily', 'dataforseo_rank_daily', 'main_keyword_assignments'],
+  fn: (tier_list, gsc_page_daily, dataforseo_rank_daily, main_keyword_assignments) => {
     let max = ''; for (const x of gsc_page_daily) if (x.clicks || x.impressions) { if (x.date > max) max = x.date; }
     if (!max) return [];
     const dow = new Date(max + 'T00:00:00Z').getUTCDay(); // last complete Thursday–Wednesday week
@@ -780,12 +780,25 @@ dash.calc('product_position_trend', {
       const b = m[wk]; b.c += x.clicks || 0;
       if (x.position != null && x.impressions > 0) { b.w += x.impressions; b.s += x.position * x.impressions; }
     }
+    // DataForSEO ranks of each URL's Main Keywords, per week.
+    const mk = new Set(main_keyword_assignments.filter((m) => want.has(m.landing_page)).map((m) => m.main_keyword + '\u0001' + m.landing_page));
+    const dfs = new Map(); // page → week → {s, n}
+    for (const x of dataforseo_rank_daily) {
+      if (x.rank == null || x.date < first || x.date > lastWed || !mk.has(x.keyword + '\u0001' + x.landing_page)) continue;
+      const wk = Math.floor(SEO.diffDays(first, x.date) / 7);
+      let m = dfs.get(x.landing_page); if (!m) { m = Array.from({ length: 8 }, () => ({ s: 0, n: 0 })); dfs.set(x.landing_page, m); }
+      m[wk].s += x.rank; m[wk].n++;
+    }
     const tierRank = (t) => { const n = parseInt(String(t).replace(/\D/g, ''), 10); return isNaN(n) ? 99 : n; };
     const out = [];
     for (const [cat, rows] of d3.group(tier_list, (t) => t.category)) {
       const list = rows.map((t) => {
         const m = agg.get(t.landing_page); const r = { category: cat, tier: t.tier, product: t.product, landing_url: t.landing_page, weekly_clicks: m ? m[7].c : 0 };
-        for (let i = 0; i < 8; i++) r['wk_' + (i + 1)] = m && m[i].w ? SEO.r1(m[i].s / m[i].w) : null;
+        const dm = dfs.get(t.landing_page);
+        for (let i = 0; i < 8; i++) {
+          if (dm && dm[i].n) { r['wk_' + (i + 1)] = SEO.r1(dm[i].s / dm[i].n); r['src_' + (i + 1)] = 'DataForSEO'; }
+          else { r['wk_' + (i + 1)] = m && m[i].w ? SEO.r1(m[i].s / m[i].w) : null; r['src_' + (i + 1)] = r['wk_' + (i + 1)] == null ? '' : 'GSC'; }
+        }
         r.change = r.wk_1 != null && r.wk_8 != null ? SEO.r1(r.wk_1 - r.wk_8) : null;
         return r;
       }).sort((a, b) => tierRank(a.tier) - tierRank(b.tier) || b.weekly_clicks - a.weekly_clicks).slice(0, 10);

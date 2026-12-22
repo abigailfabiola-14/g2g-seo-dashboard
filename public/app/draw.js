@@ -407,7 +407,7 @@ dash.draw('ov-events', (tb) => {
 
 // ================= 2. Keypages
 dash.draw('kp-chart-label', (n) => { const p = dash.params(); n.textContent = p.kp_sel ? p.kp_sel : (p.kp_q || p.kp_q2) ? 'filtered priority pages' : 'all priority pages'; });
-lineToggles('kp', ['clicks', 'impressions', 'position'], 'kp-chart');
+lineToggles('kp', ['clicks', 'position'], 'kp-chart');
 dash.draw('kp-chart', (host) => {
   const d = dash.data('keypages_daily'); if (failed(host, d)) return;
   SEO.comboChart(host, d.data, [
@@ -478,6 +478,7 @@ dash.draw('kp-table', (tb) => {
       return tr;
     },
   });
+  freezeCols(tb.closest('table'), 2);
 });
 
 // ================= 3. Keyword rankings
@@ -491,7 +492,7 @@ dash.draw('kw-chart-label', (n) => {
   const d = dash.data('keyword_daily'); const r = d.status === 'ok' && d.data[0];
   n.textContent = !r ? '—' : r.query ? '“' + r.query + '” on ' + r.landing_page : 'all ' + SEO.fmt(r.pairs, 'num') + ' keyword–URL pairs in the table';
 });
-lineToggles('kw', ['position', 'impressions', 'clicks'], 'kw-chart');
+lineToggles('kw', ['clicks', 'position'], 'kw-chart');
 document.querySelectorAll('#kw-all').forEach((b) => b.addEventListener('click', () => dash.setParams({ kw_sel: '' })));
 dash.draw('kw-chart', (host) => {
   const d = dash.data('keyword_daily'); if (failed(host, d)) return;
@@ -514,6 +515,7 @@ dash.draw('kw-table', (tb) => {
     rowClass: (r) => 'g-click' + (r.query + '||' + r.landing_page === cur ? ' g-sel' : ''),
     onRow: (tr, r) => { tr.addEventListener('click', () => { const k = r.query + '||' + r.landing_page; dash.setParams({ kw_sel: dash.params().kw_sel === k ? '' : k }); }); },
   });
+  freezeCols(tb.closest('table'), 2);
 });
 dash.draw('kw-analysis', (tb) => {
   const d = dash.data('keyword_analysis'); if (statusMsg(tb, d, 4)) return;
@@ -592,6 +594,19 @@ dash.draw('ai-platforms', (tb) => {
   const d = dash.data('ai_platforms'); if (statusMsg(tb, d, 6)) return;
   fillTable(tb, d.data, [{ f: 'platform' }, { f: 'visibility_pct', fmt: 'p1', n: 1 }, chgCell('change_pct', 'up', 'pct'), { f: 'citations', fmt: 'num', n: 1 }, { f: 'cited_urls', fmt: 'num', n: 1 }, { f: 'brand_mentions', fmt: 'num', n: 1 }]);
 });
+// Frozen columns: the first n columns of a table stay in place while the rest scrolls sideways.
+const FROZEN = new Map(); // table → n
+function freezeCols(table, n) {
+  if (!table) return; FROZEN.set(table, n);
+  const head = table.tHead && table.tHead.rows[0]; if (!head) return;
+  const lefts = []; let x = 0;
+  for (let i = 0; i < n && i < head.cells.length; i++) { lefts.push(x); x += head.cells[i].getBoundingClientRect().width; }
+  const mark = (row) => { if (row.cells.length <= n || row.classList.contains('g-sub')) return; for (let i = 0; i < n; i++) { const c = row.cells[i]; c.classList.add('g-frz'); c.classList.toggle('g-frz-last', i === n - 1); c.style.left = lefts[i] + 'px'; } };
+  mark(head); for (const tb of table.tBodies) for (const row of tb.rows) mark(row);
+}
+let frzT = null;
+window.addEventListener('resize', () => { clearTimeout(frzT); frzT = setTimeout(() => FROZEN.forEach((n, t) => { if (t.isConnected) freezeCols(t, n); }), 150); });
+
 // Google-Sheets-style value filter: a header button that opens a list of checkboxes. off = Set of unticked values.
 function checklist(host, label, values, off, onChange) {
   let wrap = host.querySelector(':scope > .g-ck');
@@ -1022,7 +1037,7 @@ dash.draw('pp-table', (tb) => {
   const rows = d.data.filter((r) => r.category === S.ppCat);
   const nW = Object.keys(rows[0] || {}).filter((k) => /^wk_\d+$/.test(k)).length;
   const cols = [{ f: 'rank', fmt: 'num', n: 1 }, { f: 'product' }, { f: 'tier' }, urlCell('landing_url')];
-  for (let i = 1; i <= nW; i++) cols.push({ f: 'wk_' + i, fmt: 'pos', n: 1 });
+  for (let i = 1; i <= nW; i++) cols.push(posCell('wk_' + i, 'src_' + i));
   cols.push(chgCell('change', 'up', 'mov'));
   cols.push({ f: 'trend', render: (r, td) => {
     const vals = []; for (let i = 1; i <= nW; i++) vals.push(r['wk_' + i]);

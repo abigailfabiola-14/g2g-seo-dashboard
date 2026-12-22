@@ -122,6 +122,11 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
 #ai-brand-prompts .g-t td{vertical-align:middle !important}
 #ai-brand-prompts .g-t td:first-child{min-width:260px}
 #ai-brand-prompts .g-t td:nth-child(2){min-width:140px}
+.g-t .g-frz{position:sticky;z-index:1;background:var(--color-panel)}
+.g-t th.g-frz{z-index:2}
+.g-t .g-frz-last{box-shadow:6px 0 8px -6px rgba(0,0,0,.65);border-right:1px solid var(--color-border-line)}
+.g-t tr.g-click:hover td.g-frz{background:color-mix(in srgb,var(--color-fg) 5%,var(--color-panel))}
+.g-t tr.g-sel td.g-frz{background:color-mix(in srgb,var(--color-accent) 10%,var(--color-panel))}
 .g-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .g-chip{display:inline-flex;align-items:center;gap:6px;width:100%;min-width:96px;justify-content:center;padding:6px 8px;border-radius:8px;font-size:14px;font-weight:500;font-family:var(--font-table);white-space:nowrap;background:color-mix(in srgb,currentColor 6%,transparent)}
 .g-chip.g-you{background:color-mix(in srgb,var(--g-you) 22%,transparent)}
@@ -515,7 +520,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
         </div>
       </div>
       <div class="g-tw"><table class="g-t" data-source="ai_brand_prompts" data-row-key="prompt" data-table="ai-bp">
-        <thead><tr><th data-field="prompt" data-sort="prompt">Prompt</th><th data-field="prompt_type" data-sort="prompt_type">Type</th><th data-field="top_platform" data-sort="top_platform">Platform</th><th data-field="g2g_mentioned" data-sort="g2g_mentioned">G2G mentioned</th><th class="n" data-field="g2g_position" data-sort="g2g_position">G2G position</th><th class="n" data-field="visibility_pct" data-sort="visibility_pct">Visibility</th><th class="n" data-field="visibility_change" data-sort="visibility_change">Δ</th><th data-field="g2g_cited" data-sort="g2g_cited">G2G cited</th><th data-field="top_brand" data-sort="top_brand">Top brand</th><th data-field="opportunity" data-sort="opportunity_rank">Content opportunity</th></tr></thead>
+        <thead><tr><th data-field="prompt" data-sort="prompt">Prompt</th><th data-field="prompt_type" data-sort="prompt_type">Topic</th><th data-field="top_platform" data-sort="top_platform">Platform</th><th data-field="g2g_mentioned" data-sort="g2g_mentioned">G2G mentioned</th><th class="n" data-field="g2g_position" data-sort="g2g_position">G2G position</th><th class="n" data-field="visibility_pct" data-sort="visibility_pct">Visibility</th><th class="n" data-field="visibility_change" data-sort="visibility_change">Δ</th><th data-field="g2g_cited" data-sort="g2g_cited">G2G cited</th><th data-field="top_brand" data-sort="top_brand">Top brand</th><th data-field="opportunity" data-sort="opportunity_rank">Content opportunity</th></tr></thead>
         <tbody data-draw="ai-bp"></tbody>
       </table></div>
     </div>
@@ -818,7 +823,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261222e"></script>
-<script src="app/start.js?v=20261222e"></script>
+<script src="app/runtime.js?v=20261223a"></script>
+<script src="app/start.js?v=20261223a"></script>
 </body>
 </html>
