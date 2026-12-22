@@ -11,6 +11,7 @@ const SOURCES = { gsc: require('./gsc'), ga4: require('./ga4') };
 const DFS = require('./dataforseo');
 const TIER = require('./tierlist');
 const PEEC = require('./peec');
+const EVENTS = require('./events');
 // Sources whose dates set the dashboard's date range. DataForSEO only starts building history with its first run.
 const RANGE_SOURCES = ['gsc', 'ga4'];
 
@@ -69,6 +70,12 @@ function buildSiteDaily() {
     const t0 = Date.now();
     try { L.log('— DATAFORSEO (collect) —'); const r = await DFS.collect(); status.sources.dataforseo = { status: 'ok', synced_at: new Date().toISOString(), start: r.start, end: r.end, seconds: Math.round((Date.now() - t0) / 1000) }; ok++; }
     catch (e) { failed++; console.error('[dataforseo] FAILED: ' + e.message); status.sources.dataforseo = { ...(status.sources.dataforseo || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
+  }
+  // External factors: Google Search Status Dashboard + the SEO News & Keyword Radar sheet.
+  if (EVENTS.configured() && (!only.length || only.includes('events'))) {
+    const t0 = Date.now();
+    try { L.log('— EXTERNAL EVENTS —'); const r = await EVENTS.run(); status.sources.events = { status: r.warning ? 'partial' : 'ok', synced_at: new Date().toISOString(), ...r, seconds: Math.round((Date.now() - t0) / 1000) }; ok++; }
+    catch (e) { failed++; console.error('[events] FAILED (keeping the last copy): ' + e.message); status.sources.events = { ...(status.sources.events || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
   }
   try { buildSiteDaily(); } catch (e) { failed++; console.error('[site_daily] FAILED: ' + e.message); }
   const good = Object.entries(status.sources).filter(([n, s]) => RANGE_SOURCES.includes(n) && (s.status === 'ok' || s.end)).map(([, s]) => s);

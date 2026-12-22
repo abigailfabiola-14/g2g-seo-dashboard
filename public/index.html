@@ -128,6 +128,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
 .g-t tr.g-click:hover td.g-frz{background:color-mix(in srgb,var(--color-fg) 5%,var(--color-panel))}
 .g-t tr.g-sel td.g-frz{background:color-mix(in srgb,var(--color-accent) 10%,var(--color-panel))}
 .g-nocmp .g-cmpkpi,.g-nocmp [data-cmp-hide]{display:none !important}
+.g-rows{display:flex;flex-direction:column;gap:var(--cds-gap-md)}
 .g-nocmp-only{display:none}
 .g-nocmp .g-nocmp-only{display:block}
 .g-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -270,7 +271,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
       <div class="g-chart" data-draw="ov-chart" data-source="overview_daily"></div>
     </div>
 
-    <div class="g-grid-2">
+    <div class="g-rows">
       <div class="g-card" id="ov-attention" data-embeddable>
         <h3 class="g-h3">What Needs Attention</h3>
         <p class="g-purpose">Signals for the selected period. They point to where to look, not to a confirmed cause.</p>
@@ -278,7 +279,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
       </div>
       <div class="g-card" id="ov-events" data-embeddable>
         <h3 class="g-h3">External Factors &amp; Search Industry Insights</h3>
-        <p class="g-purpose">Contextual signals only, not confirmed explanations. Rows overlapping the selected period are highlighted.</p>
+        <p class="g-purpose">Google ranking updates (Search Status Dashboard) and game news from the SEO News &amp; Keyword Radar sheet. Contextual signals only, not confirmed explanations. Highlighted rows overlap the selected period; then events starting in the next 60 days. <button type="button" class="g-link" id="ev-all">Show all events</button></p>
         <div class="g-tw"><table class="g-t" data-source="external_events" data-row-key="event">
           <thead><tr><th data-field="event">Event</th><th data-field="category">Category</th><th data-field="announced">Announced</th><th data-field="period_start">Relevant period</th><th data-field="affected">Affected topic / market</th><th data-field="source">Source</th></tr></thead>
           <tbody data-draw="ov-events"></tbody>
@@ -824,7 +825,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261223f"></script>
-<script src="app/start.js?v=20261223f"></script>
+<script src="app/runtime.js?v=20261223h"></script>
+<script src="app/start.js?v=20261223h"></script>
 </body>
 </html>

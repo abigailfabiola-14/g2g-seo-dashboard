@@ -149,6 +149,19 @@ What it downloads (daily, so every figure follows the selected period): brands (
 - When the selected period ends on the latest day, Peec AI data up to today is included.
 The AI referral traffic KPI is GA4 sessions whose session source matches `GA4_AI_SOURCE_REGEX` (default: chatgpt, openai, perplexity, gemini.google, copilot, claude.ai, meta.ai, grok, deepseek, mistral, you.com, phind), downloaded by the GA4 sync into `ga4_ai_referrals_daily.json`. The Performance matrix and Top rankings use Peec AI's topics and prompt tags. The Weekly Snapshot AI table still uses sample data. Run only Peec AI: `node sync/run-all.js peec`.
 
+## External factors (Google updates + SEO News & Keyword Radar)
+
+The Overview's **External Factors & Search Industry Insights** table is filled by the daily sync from two sources:
+
+1. **Google Search Status Dashboard** (`https://status.search.google.com/incidents.json`, public, no key): core, spam and other ranking updates plus Search incidents (crawling, indexing, serving) from the last 2 years. When Google posts a release days after it started ("Released … on December 2"), the start date is taken from that text.
+2. **SEO News & Keyword Radar sheet** (read with the signed-in Google account, no new permission needed): the radar's week cells in the tab with sheetId 0, i.e. cells starting with CONFIRMED / LIKELY / RUMOURED / MONITOR / ONGOING / PREP. They become "Game news · <status>", with the announced date and link taken from the cell's "Source:" note. Team-written cells are not shown. The game is column A (blank cells take the game above); the week comes from the row of date ranges ("4 - 10 Jan 2027").
+
+Optional Coolify variables:
+- `RADAR_SHEET_ID`: the radar spreadsheet (default `16c0VFUcR6eAVM0F2tJbU193prQG9IRTkiDHIlKdiBQg`); `RADAR_SHEET_GID` (default `0`).
+- `EVENTS_GOOGLE_STATUS=0` turns the Google feed off; `EVENTS_GOOGLE_DAYS` (default `730`).
+
+If one source fails, its last good copy is kept. Run only this part with `node sync/run-all.js events`.
+
 ## Replacing the sample data
 
 `public/data/datasets.json` maps each dataset id the page reads to a file. To go live with real numbers, replace a file **keeping the same column names** (and, for the three large `.json` files, the same layout: `start`, `days`, and one array per series). Redeploy, or mount `public/data` as a volume and overwrite the files in place.

@@ -120,7 +120,8 @@ const posCell = (f, srcF) => ({ f, n: 1, render: (r, td) => {
 const urlCell = (f) => ({ f, cls: 'g-url', render: (r, td) => { td.textContent = r[f] == null || r[f] === '' ? '—' : r[f]; } });
 const linkCell = (f) => ({ f, cls: 'g-url', render: (r, td) => {
   const u = r[f];
-  if (u && /^https?:\/\//.test(u)) { const a = el('a', null, u.replace(/^https?:\/\//, '')); a.href = u; a.target = '_blank'; a.rel = 'noopener'; td.append(a); } else td.textContent = u || '—';
+  if (u && /^https?:\/\//.test(u)) { const cellRef = (u.match(/^https:\/\/docs\.google\.com\/spreadsheets\/.*[#&]range=([A-Z]+\d+)/) || [])[1];
+  const a = el('a', null, cellRef ? 'Radar sheet · ' + cellRef : u.replace(/^https?:\/\//, '')); a.href = u; a.target = '_blank'; a.rel = 'noopener'; td.append(a); } else td.textContent = u || '—';
 } });
 
 // ---------- charts
@@ -426,12 +427,19 @@ dash.draw('ov-attn', (host) => {
 dash.draw('ov-events', (tb) => {
   const d = dash.data('external_events'); if (statusMsg(tb, d, 6)) return;
   const P = SEO.period(dash.params());
-  const rows = d.data.slice().sort((a, b) => (a.announced < b.announced ? 1 : -1));
-  fillTable(tb, rows, [{ f: 'event' }, { f: 'category' }, { f: 'announced', fmt: 'date' },
+  // Default: events overlapping the selected period (highlighted), then those starting in the 60 days after it.
+  const hit = (r) => r.period_start <= P.e && (r.period_end || '9999') >= P.s;
+  const soon = (r) => r.period_start > P.e && r.period_start <= SEO.addDays(P.e, 60);
+  const byStart = (a, b) => (a.period_start < b.period_start ? 1 : a.period_start > b.period_start ? -1 : 0);
+  const rows = S.evAll ? d.data.slice().sort((a, b) => (hit(b) - hit(a)) || byStart(a, b))
+    : d.data.filter(hit).sort(byStart).concat(d.data.filter(soon).sort((a, b) => -byStart(a, b)));
+  document.querySelectorAll('#ev-all').forEach((b) => { b.textContent = S.evAll ? 'Show this period and the next 60 days' : 'Show all ' + d.data.length + ' events'; });
+  fillTable(tb, rows, [{ f: 'event' }, { f: 'category' }, { f: 'announced', render: (r, td) => { td.textContent = r.announced ? SEO.fmt(r.announced, 'date') : '—'; } },
     { f: 'period_start', render: (r, td) => { td.textContent = SEO.fmt(r.period_start, 'dshort') + ' – ' + (r.period_end ? SEO.fmt(r.period_end, 'date') : 'ongoing'); } },
     { f: 'affected' }, linkCell('source')],
-  { rowClass: (r) => (r.period_start <= P.e && (r.period_end || '9999') >= P.s ? 'g-row-hl' : '') });
+  { rowClass: (r) => (hit(r) ? 'g-row-hl' : ''), empty: 'No external events in or right after the selected period.' });
 });
+document.querySelectorAll('#ev-all').forEach((b) => b.addEventListener('click', () => { S.evAll = !S.evAll; dash.draw('ov-events'); }));
 
 // ================= 2. Keypages
 dash.draw('kp-chart-label', (n) => { const p = dash.params(); n.textContent = p.kp_sel ? p.kp_sel : (p.kp_q || p.kp_q2) ? 'filtered priority pages' : 'all priority pages'; });
