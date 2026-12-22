@@ -18,7 +18,7 @@ const AUTH_USER = process.env.BASIC_AUTH_USER || '';
 const AUTH_PASS = process.env.BASIC_AUTH_PASSWORD || '';
 const READ_ONLY = /^(1|true|yes)$/i.test(process.env.READ_ONLY || '');
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.csv': 'text/csv; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.woff2': 'font/woff2', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.csv': 'text/csv; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'same-origin',
@@ -133,7 +133,7 @@ function serveStatic(req, res, url) {
     const ext = path.extname(file).toLowerCase();
     // Only the bundled library (vendor/) is cached; the dashboard's own files and data are re-checked on every load,
     // so a redeploy shows at once. The ETag makes an unchanged file a cheap 304.
-    const cache = rel.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache';
+    const cache = rel.startsWith('/vendor/') || rel.startsWith('/fonts/') ? 'public, max-age=86400' : 'no-cache';
     const etag = 'W/"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cache, Vary: 'Accept-Encoding' }); return res.end(); }
     // Text files are sent gzip-compressed when the browser accepts it (the data files shrink about 5–10×).

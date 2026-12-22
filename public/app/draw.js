@@ -892,7 +892,7 @@ dash.draw('bm-body', (tb) => {
       const v = val.get(b + '|' + m); const td = el('td', 'g-cell');
       td.setAttribute('data-source', 'ai_src_brand_matrix'); td.setAttribute('data-field', f); td.setAttribute('data-where', 'brand=' + SEO.enc(b) + '&model=' + SEO.enc(m));
       td.textContent = SEO.fmt(v, cfg.fmt);
-      if (v != null && isFinite(v)) { const p = Math.round(8 + strength(v) * 62); td.style.background = 'color-mix(in srgb, ' + dash.colors[0] + ' ' + p + '%, transparent)'; }
+      if (v != null && isFinite(v)) { const p = Math.round(8 + strength(v) * 62); td.style.background = 'color-mix(in srgb, ' + dash.colors[1] + ' ' + p + '%, transparent)'; } // neutral blue heat scale: red is kept for accents and negatives
       tr.append(td);
     }
     frag.append(tr);
