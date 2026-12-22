@@ -19,12 +19,14 @@ window.SEO = (function () {
     p = p || {};
     const e = p.end || DATA_END, s = p.start || addDays(e, -27);
     const L = diffDays(s, e) + 1;
-    const cmp = p.cmp === 'yoy' ? 'yoy' : p.cmp === 'mom' ? 'mom' : 'prev';
+    const cmp = p.cmp === 'yoy' ? 'yoy' : p.cmp === 'mom' ? 'mom' : p.cmp === 'none' ? 'none' : 'prev';
+    // No comparison: the comparison window is a span with no data, so every comparison value comes out empty.
+    if (cmp === 'none') { const ps = '1900-01-01'; return { s, e, ps, pe: addDays(ps, L - 1), L, off: diffDays(ps, s), cmp }; }
     if (cmp === 'mom') { const ps = addMonths(s, -1), pe = addMonths(e, -1); return { s, e, ps, pe, L, off: diffDays(ps, s), cmp }; }
     const off = cmp === 'yoy' ? 364 : L;
     return { s, e, ps: addDays(s, -off), pe: addDays(e, -off), L, off, cmp };
   }
-  const CMP_NAME = { prev: 'Prev. period', mom: 'MoM', yoy: 'YoY' };
+  const CMP_NAME = { prev: 'Prev. period', mom: 'MoM', yoy: 'YoY', none: '' };
 
   function test(v, q, mode) {
     if (q == null || q === '') return true;

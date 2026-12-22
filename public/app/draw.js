@@ -34,12 +34,20 @@ dash.draw('dir', (node) => {
 const cmpRange = (P) => SEO.fmt(P.ps, 'dshort') + ' – ' + SEO.fmt(P.pe, 'date');
 dash.draw('cmp-label', (node) => {
   const P = SEO.period(dash.params());
+  if (P.cmp === 'none') { node.textContent = ''; return; }
   node.textContent = P.cmp === 'yoy' ? 'vs same period last year (' + cmpRange(P) + ')' : P.cmp === 'mom' ? 'vs same dates last month (' + cmpRange(P) + ')' : 'vs ' + cmpRange(P);
 });
 dash.draw('cmp-short', (node) => { node.textContent = SEO.CMP_NAME[SEO.period(dash.params()).cmp]; });
 dash.draw('cmp-desc', (node) => {
   const P = SEO.period(dash.params());
-  node.textContent = { prev: 'previous period', mom: 'month over month', yoy: 'year over year' }[P.cmp] + ' (' + cmpRange(P) + ')';
+  node.textContent = P.cmp === 'none' ? 'none' : { prev: 'previous period', mom: 'month over month', yoy: 'year over year' }[P.cmp] + ' (' + cmpRange(P) + ')';
+});
+// "No comparison": hide comparison columns, KPI changes and comparison legends (marked with data-cmp-hide).
+dash.draw('cmp-mode', (node) => {
+  node.classList.toggle('g-nocmp', SEO.period(dash.params()).cmp === 'none');
+  if (node.dataset.cmpMarked) return; node.dataset.cmpMarked = '1';
+  node.querySelectorAll('.g-kpi-s').forEach((s) => { if (s.querySelector('[data-draw="cmp-label"]') || /previous Peec AI period/.test(s.textContent)) s.querySelectorAll('.g-chg, [data-draw="cmp-label"], span').forEach((x) => { if (!/GA4, from/.test(x.textContent)) x.setAttribute('data-cmp-hide', ''); }); });
+  node.querySelectorAll('.g-legend > span').forEach((s) => { if (/Comparison period/i.test(s.textContent)) s.setAttribute('data-cmp-hide', ''); });
 });
 ['sw0', 'sw1', 'sw2'].forEach((n, i) => dash.draw(n, (node) => {
   if (node.classList.contains('g-sw-dot')) node.style.background = dash.colors[i]; else node.style.borderColor = dash.colors[i];
@@ -67,6 +75,23 @@ function statusMsg(tbody, d, cols) {
   td.colSpan = cols; tr.append(td); tbody.replaceChildren(tr); return true;
 }
 // cols: [{f, fmt, n, render(row, td)}]
+// Columns that only make sense with a comparison period, per table (hidden when "No comparison" is chosen).
+const CMP_COLS = {
+  'kp-table': ['prev_clicks', 'change_pct', 'prev_impressions', 'impressions_change_pct', 'prev_position', 'movement', 'status'],
+  'kp-sub': ['prev_clicks', 'clicks_change_pct', 'prev_impressions', 'impressions_change_pct', 'prev_position', 'movement'],
+  'kw-table': ['prev_position', 'movement', 'prev_impressions', 'impressions_change_pct', 'prev_clicks', 'clicks_change_pct', 'status'],
+  'rv-table': ['prev_revenue', 'change_pct', 'trend'],
+  'cb-table': ['clicks_change_pct', 'revenue_change_pct'],
+  'ai-table': ['visibility_change'], 'ai-platforms': ['change_pct'], 'ai-cit': ['change'], 'ai-bp': ['visibility_change'],
+  'op-backlinks': ['referral_change_pct'], 'te-register': ['linked_clicks_change_pct'],
+};
+function markCmpCols(tbody, cols) {
+  const want = CMP_COLS[tbody.dataset.draw || tbody.dataset.cmp]; if (!want) return;
+  const idx = cols.map((c, i) => (want.includes(c.f) ? i : -1)).filter((i) => i >= 0); if (!idx.length) return;
+  const table = tbody.closest('table'); const head = table && table.tHead && table.tHead.rows[0];
+  if (head) idx.forEach((i) => head.cells[i] && head.cells[i].setAttribute('data-cmp-hide', ''));
+  for (const tr of tbody.rows) if (tr.cells.length === cols.length) idx.forEach((i) => tr.cells[i].setAttribute('data-cmp-hide', ''));
+}
 function fillTable(tbody, rows, cols, opts = {}) {
   const table = tbody.closest('table');
   const frag = document.createDocumentFragment();
@@ -84,6 +109,7 @@ function fillTable(tbody, rows, cols, opts = {}) {
     if (opts.after) { const extra = opts.after(r); if (extra) frag.append(extra); }
   }
   tbody.replaceChildren(frag);
+  markCmpCols(tbody, cols);
 }
 const chgCell = (f, good, fmt = 'pct') => ({ f, n: 1, render: (r, td) => { td.textContent = SEO.fmt(r[f], fmt); td.className = 'n ' + SEO.tone(r[f], good); } });
 // A position with a small note when it comes from GSC (DataForSEO has no checks yet) or from both.
@@ -128,6 +154,7 @@ function xTicks(svg, rows, x, H, mb, W, label) {
   }
 }
 SEO.lineChart = function (host, rows, o) {
+  if (SEO.period(dash.params()).cmp === 'none') o = { ...o, prev: '__none__' };
   host.replaceChildren();
   const vals = rows.flatMap((r) => [r[o.cur], r[o.prev]]).filter((v) => v != null && isFinite(v));
   if (!rows.length || !vals.length) return empty(host, 'No data for this selection.');
@@ -158,7 +185,7 @@ SEO.lineChart = function (host, rows, o) {
       const [mx] = d3.pointer(ev); const i = Math.max(0, Math.min(rows.length - 1, Math.round(x.invert(mx)))); const r = rows[i];
       guide.attr('x1', x(i)).attr('x2', x(i)).style('display', null);
       if (r[o.cur] != null) dot.attr('cx', x(i)).attr('cy', y(r[o.cur])).style('display', null); else dot.style('display', 'none');
-      const lines = [[SEO.fmt(r.date, 'date'), SEO.fmt(r[o.cur], o.fmt)], [SEO.fmt(r.prev_date, 'date'), SEO.fmt(r[o.prev], o.fmt) + ' (comparison)']];
+      const lines = [[SEO.fmt(r.date, 'date'), SEO.fmt(r[o.cur], o.fmt)]].concat(o.prev === '__none__' ? [] : [[SEO.fmt(r.prev_date, 'date'), SEO.fmt(r[o.prev], o.fmt) + ' (comparison)']]);
       if (o.anomaly && r[o.anomaly]) lines.push(['', 'Anomaly: far from the trailing 28-day mean']);
       tipLines(tip, lines); tip.hidden = false; placeTip(tip, host, x(i), y(r[o.cur] ?? r[o.prev]));
     })
@@ -169,7 +196,7 @@ SEO.lineChart = function (host, rows, o) {
 // lines shown or hidden by toggle buttons. series: [{ key, label, fmt, tick, invert, color }]; on: Set of visible line ids (key, 'prev_' + key).
 SEO.comboChart = function (host, rows, series, on, o = {}) {
   host.replaceChildren();
-  const vis = series.map((s, i) => ({ ...s, i, cur: on.has(s.key), prev: on.has('prev_' + s.key) })).filter((s) => s.cur || s.prev);
+  const vis = series.map((s, i) => ({ ...s, i, cur: on.has(s.key), prev: on.has('prev_' + s.key) && rows.some((r) => r['prev_' + s.key] != null) })).filter((s) => s.cur || s.prev);
   if (!vis.length) return empty(host, 'All lines are hidden. Turn one on with the buttons above.');
   const valsOf = (s) => rows.flatMap((r) => [s.cur ? r[s.key] : null, s.prev ? r['prev_' + s.key] : null]).filter((v) => v != null && isFinite(v));
   if (!rows.length || !vis.some((s) => valsOf(s).length)) return empty(host, 'No data for this selection.');
@@ -274,7 +301,7 @@ document.querySelectorAll('#period-bar').forEach((f) => f.addEventListener('subm
   const s = document.getElementById('p-start'), e = document.getElementById('p-end'), c = document.getElementById('p-cmp');
   const ok = s.value && e.value && s.validity.valid && e.validity.valid && s.value <= e.value;
   const off = c.value === 'yoy' ? 364 : SEO.diffDays(s.value, e.value) + 1;
-  const fits = ok && SEO.addDays(s.value, -off) >= SEO.DATA_START;
+  const fits = ok && (c.value === 'none' || SEO.addDays(s.value, -off) >= SEO.DATA_START);
   document.querySelectorAll('#p-msg').forEach((m) => { m.hidden = ok && fits; });
   if (!(ok && fits)) return;
   dash.setParams({ start: s.value, end: e.value, cmp: c.value });
@@ -468,7 +495,7 @@ dash.draw('kp-table', (tb) => {
       const t = el('table', 'g-t'); t.setAttribute('data-source', 'keypages_keywords'); t.setAttribute('data-row-key', 'landing_page,main_keyword');
       const head = el('tr');
       [['main_keyword', 'Main Keyword', 0], ['clicks', 'GSC Clicks', 1], ['prev_clicks', 'Comparison', 1], ['clicks_change_pct', 'Δ', 1], ['impressions', 'Impressions', 1], ['prev_impressions', 'Comparison', 1], ['impressions_change_pct', 'Δ', 1], ['avg_position', 'Avg Position', 1], ['prev_position', 'Comparison', 1], ['movement', 'Movement', 1]].forEach(([f, l, n]) => { const th = el('th', n ? 'n' : '', l); th.setAttribute('data-field', f); head.append(th); });
-      const th = el('thead'); th.append(head); const body = el('tbody'); t.append(th, body);
+      const th = el('thead'); th.append(head); const body = el('tbody'); body.dataset.cmp = 'kp-sub'; t.append(th, body);
       fillTable(body, kws, [
         { f: 'main_keyword', render: (k, c) => { const b = el('button', 'g-link', k.main_keyword); b.type = 'button'; b.title = 'Open in Keyword Rankings'; b.onclick = (e) => { e.stopPropagation(); goToKeyword(k.main_keyword, k.landing_page); }; c.append(b); } },
         { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'),
