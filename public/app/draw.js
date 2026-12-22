@@ -619,7 +619,14 @@ dash.draw('ai-cit', (tb) => {
 });
 dash.draw('ai-gap', (tb) => {
   const d = dash.data('ai_src_prompts'); if (statusMsg(tb, d, 4)) return;
-  fillTable(tb, d.data.filter((r) => r.g2g_cited === 'no' && r.competitor_cited === 'yes'), [{ f: 'prompt' }, { f: 'cited_competitor', render: (r, td) => { td.textContent = r.cited_competitor || r.top_competitor || '—'; } }, { f: 'competitor_platform', render: (r, td) => { td.textContent = r.competitor_platform || r.top_platform || '—'; } }, { f: 'ai_visibility_pct', n: 1, render: (r, td) => { td.textContent = SEO.fmt(+r.ai_visibility_pct, 'p1'); } }], { empty: 'G2G is cited wherever a competitor is.' });
+  const rows = d.data.filter((r) => r.g2g_cited === 'no' && r.competitor_cited === 'yes');
+  // The platform column only shows when Peec AI gives the platforms where the competitors were cited.
+  const showPlat = rows.some((r) => r.competitor_platform);
+  document.querySelectorAll('#ai-gap-plat').forEach((th) => { th.hidden = !showPlat; });
+  const cols = [{ f: 'prompt' }, { f: 'cited_competitor', render: (r, td) => { td.textContent = r.cited_competitor || r.top_competitor || '—'; } }];
+  if (showPlat) cols.push({ f: 'competitor_platform', render: (r, td) => { td.textContent = r.competitor_platform || '—'; } });
+  cols.push({ f: 'ai_visibility_pct', n: 1, render: (r, td) => { td.textContent = SEO.fmt(+r.ai_visibility_pct, 'p1'); } });
+  fillTable(tb, rows, cols, { empty: 'G2G is cited wherever a competitor is.' });
 });
 // ================= 7. Off-page
 let blStatus = '';

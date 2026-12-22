@@ -131,10 +131,14 @@ function serveStatic(req, res, url) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
     const ext = path.extname(file).toLowerCase();
-    const cache = ext === '.html' || rel.startsWith('/data/') ? 'no-cache' : 'public, max-age=3600';
+    // Only the bundled library (vendor/) is cached; the dashboard's own files and data are re-checked on every load,
+    // so a redeploy shows at once. The ETag makes an unchanged file a cheap 304.
+    const cache = rel.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache';
+    const etag = 'W/"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cache, Vary: 'Accept-Encoding' }); return res.end(); }
     // Text files are sent gzip-compressed when the browser accepts it (the data files shrink about 5–10×).
     const gzip = /\.(json|csv|js|html|css|txt|svg)$/.test(ext) && st.size > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-    const headers = { ...SECURITY_HEADERS, 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, Vary: 'Accept-Encoding' };
+    const headers = { ...SECURITY_HEADERS, 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, ETag: etag, Vary: 'Accept-Encoding' };
     if (gzip) headers['Content-Encoding'] = 'gzip'; else headers['Content-Length'] = st.size;
     res.writeHead(200, headers);
     if (req.method === 'HEAD') return res.end();

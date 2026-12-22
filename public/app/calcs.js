@@ -495,7 +495,8 @@ dash.calc('ai_kpis', {
       { key: 'citations', value: cit, prev: pcit, change: SEO.pct(cit, pcit) },
       { key: 'prompts_cited', value: ai_src_prompts.filter((x) => x.g2g_cited === 'yes').length, prev: ai_src_prompts.length, change: null },
       { key: 'cited_pages', value: new Set(ai_src_citations.map((x) => x.citation_url)).size, prev: null, change: null },
-      { key: 'referral_traffic', value: s1, prev: s0, change: SEO.pct(s1, s0) },
+      // No rows at all means the GA4 sync hasn't downloaded AI referrals yet: show — rather than 0.
+      { key: 'referral_traffic', value: ga4_ai_referrals_daily.length ? s1 : null, prev: ga4_ai_referrals_daily.length ? s0 : null, change: SEO.pct(s1, s0) },
     ];
   },
 });
