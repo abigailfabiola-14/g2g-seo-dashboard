@@ -1273,14 +1273,7 @@ async function wkLoadReports() {
 }
 dash.draw('wk-pub-count', (n) => { const k = (S.wkReports || []).length; n.textContent = '· ' + k + (k === 1 ? ' snapshot' : ' snapshots'); });
 // Download PDF of a published report: print it from a hidden same-origin frame ("Save as PDF" in the print dialog).
-function wkPrintReport(slug, btn) {
-  document.querySelectorAll('iframe.wk-print-frame').forEach((f) => f.remove());
-  const f = document.createElement('iframe'); f.className = 'wk-print-frame'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
-  f.style.cssText = 'position:fixed;right:0;bottom:0;width:1200px;height:800px;border:0;opacity:0;pointer-events:none';
-  if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
-  f.onload = () => { setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open('reports/' + slug, '_blank', 'noopener'); } if (btn) { btn.disabled = false; btn.textContent = 'Download PDF'; } }, 600); };
-  f.src = 'reports/' + slug; document.body.append(f);
-}
+function wkPrintReport(slug, btn) { wkPrintDoc({ url: 'reports/' + slug + '/print' }, btn); }
 dash.draw('wk-published', (host) => {
   const list = S.wkReports || []; host.replaceChildren();
   if (!list.length) { host.append(el('p', 'g-purpose', 'No reports published yet. Use Create Report Page to publish this week.')); return; }
@@ -1299,6 +1292,129 @@ dash.draw('wk-published', (host) => {
     act.append(a, del); row.append(l, act); host.append(row);
   }
 });
+// ---------- Weekly Snapshot PDF: a light A4 print document laid out like the G2G SEO Tools "Overview SEO Weekly Snapshot"
+// export (running header with a red rule, KPI table, red-bar / green-line trend charts, focus product tables, AI source tables,
+// methodology, "Page n of N" footer). Built from the same data as the tab, for the market selected in the filter.
+const PR = { red: '#DC2626', green: '#10B981', up: '#15803D', down: '#C81E1E', warn: '#C2410C', ink: '#111827', muted: '#6B7280', line: '#E5E7EB', head: '#F7F8FA' };
+const prEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const prTraffic = (v) => (v == null ? '—' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(Math.round(v)));
+const prUsd = (v) => (v == null ? '—' : v >= 1e6 ? '$' + (v / 1e6).toFixed(1) + 'M' : v >= 1000 ? '$' + Math.round(v / 1000) + 'K' : '$' + Math.round(v));
+const prPct = (v) => (v == null ? '<span style="color:' + PR.muted + '">—</span>' : Math.abs(v) < 0.5 ? '<span style="color:' + PR.muted + '">flat</span>' : '<span style="color:' + (v > 0 ? PR.up : PR.down) + '">' + (v > 0 ? '+' : '') + Math.round(v) + '%</span>');
+const prBM = (brand, market) => brand + ' · ' + market;
+function prChart(rows, title) {
+  const W = 330, H = 190, m = { t: 26, r: 38, b: 20, l: 34 };
+  const yc = d3.scaleLinear().domain([0, (d3.max(rows, (r) => r.c) || 1) * 1.12]).nice(6).range([H - m.b, m.t]);
+  const yr = d3.scaleLinear().domain([0, (d3.max(rows, (r) => r.r) || 1) * 1.12]).nice(6).range([H - m.b, m.t]);
+  const x = d3.scaleBand().domain(rows.map((r) => r.w)).range([m.l, W - m.r]).padding(0.18);
+  const f1 = (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(v));
+  let s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + prEsc(title) + ' weekly clicks and revenue" style="font-family:Arial,Helvetica,sans-serif">';
+  s += '<rect x="' + (W - m.r - 92) + '" y="6" width="9" height="7" fill="' + PR.green + '"/><text x="' + (W - m.r - 80) + '" y="12.5" font-size="6.5" fill="' + PR.muted + '">Revenue</text>';
+  s += '<rect x="' + (W - m.r - 46) + '" y="6" width="9" height="7" fill="' + PR.red + '"/><text x="' + (W - m.r - 34) + '" y="12.5" font-size="6.5" fill="' + PR.muted + '">Clicks</text>';
+  for (const t of yc.ticks(6)) s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + yc(t) + '" y2="' + yc(t) + '" stroke="' + PR.line + '" stroke-width="0.5"/><text x="' + (m.l - 4) + '" y="' + (yc(t) + 2) + '" font-size="5.5" text-anchor="end" fill="' + PR.muted + '">' + (t >= 1000 ? (t / 1000).toFixed(1) + 'K' : t) + '</text>';
+  for (const t of yr.ticks(6)) s += '<text x="' + (W - m.r + 4) + '" y="' + (yr(t) + 2) + '" font-size="5.5" fill="' + PR.muted + '">$' + (t >= 10000 ? Math.round(t / 1000) + 'K' : t >= 1000 ? (t / 1000).toFixed(1) + 'K' : t) + '</text>';
+  rows.forEach((r, i) => {
+    if (r.c == null) return;
+    s += '<rect x="' + x(r.w) + '" y="' + yc(r.c) + '" width="' + x.bandwidth() + '" height="' + (yc(0) - yc(r.c)) + '" fill="' + PR.red + '"/>';
+    if (i % 4 === 0 || i === rows.length - 1) s += '<text x="' + (x(r.w) + x.bandwidth() / 2) + '" y="' + (yc(r.c) - 3) + '" font-size="5.5" font-weight="700" text-anchor="middle" fill="' + PR.ink + '">' + f1(r.c) + '</text>';
+  });
+  const pts = rows.filter((r) => r.r != null).map((r) => [x(r.w) + x.bandwidth() / 2, yr(r.r)]);
+  if (pts.length) { s += '<path d="' + d3.line().curve(d3.curveMonotoneX)(pts) + '" fill="none" stroke="' + PR.green + '" stroke-width="1.3"/>'; pts.forEach((p) => { s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.6" fill="' + PR.green + '"/>'; }); }
+  const step = Math.max(1, Math.ceil(rows.length / 4));
+  rows.forEach((r, i) => { if (i % step === 0 || i === rows.length - 1) s += '<text x="' + (x(r.w) + x.bandwidth() / 2) + '" y="' + (H - m.b + 10) + '" font-size="5.5" text-anchor="middle" fill="' + PR.muted + '">' + prEsc(SEO.fmt(r.w, 'dshort')) + '</text>'; });
+  return s + '</svg>';
+}
+function wkPrintHTML() {
+  const k = dash.data('weekly_kpis'), bm = dash.data('weekly_brand_market'), fo = dash.data('weekly_focus'), ai = dash.data('weekly_ai'), sg = dash.data('weekly_segments');
+  if (k.status !== 'ok' || !k.data.length) return null;
+  const kpis = k.data.filter(wkSeg); const r0 = k.data[0]; const label = wkLabel(r0);
+  const brands = [...new Set(kpis.map((r) => r.brand))];
+  const mkt = S.wkMarket === 'all' ? '' : (S.wkMarket === 'main' ? 'Main market' : 'Secondary market');
+  const title = 'Overview SEO Weekly Snapshot';
+  // Focus line: the brand · market with the biggest change in clicks this week.
+  const moved = kpis.filter((r) => r.clicks != null && r.clicks_wow_pct != null).map((r) => ({ r, abs: Math.abs(r.clicks - r.clicks / (1 + r.clicks_wow_pct / 100)) })).sort((a, b) => b.abs - a.abs)[0];
+  const pctR = moved ? Math.round(moved.r.clicks_wow_pct) : 0;
+  const focus = !moved ? '' : pctR === 0 ? 'Traffic was flat week over week in every brand and market.' : prBM(moved.r.brand, moved.r.market) + ' traffic ' + (pctR > 0 ? 'up ' : 'down ') + Math.abs(pctR) + '% WoW — the largest move this week.';
+  let b = '';
+  b += '<div class="kicker">G2G SEO &amp; AI SEARCH INTELLIGENCE · WEEKLY SNAPSHOT</div><h1>' + title + '</h1>';
+  b += '<div class="sub">' + prEsc(label) + ' · ' + prEsc(brands.join(' × ')) + (mkt ? ' · ' + mkt : '') + '</div>';
+  if (focus) b += '<div class="callout"><span class="tag">FOCUS</span><span>' + prEsc(focus) + '</span></div>';
+  if (mkt && sg.status === 'ok') { const parts = [...d3.group(sg.data.filter((x) => x.segment === S.wkMarket), (x) => x.brand)].map(([br, l]) => br + ' – ' + l.map((x) => x.category).join(', ')); b += '<p class="desc">' + prEsc(mkt) + ': ' + prEsc(parts.join('; ')) + '. Traffic and revenue count only the Final Tier List product pages of these categories.</p>'; }
+  b += '<hr><h2>Key Performance Indicators</h2><p class="desc">Traffic and revenue per brand × market for the current Thu–Wed window with week-over-week deltas.</p>';
+  b += '<table class="kpi"><thead><tr><th>Brand · Market</th><th class="n">Traffic</th><th class="n">WoW</th><th class="n">Revenue</th><th class="n">WoW</th></tr></thead><tbody>';
+  for (const r of kpis) b += '<tr><td><b>' + prEsc(prBM(r.brand, r.market)) + '</b></td><td class="n"><b>' + prTraffic(r.clicks) + '</b></td><td class="n"><b>' + prPct(r.clicks_wow_pct) + '</b></td><td class="n"><b>' + prUsd(r.revenue) + '</b></td><td class="n"><b>' + prPct(r.revenue_wow_pct) + '</b></td></tr>';
+  b += '</tbody></table>';
+  b += '<h2>Historical Trend — Last 13 Weeks</h2><p class="desc">Weekly organic clicks (bars) with organic revenue overlay (green line). Thu-to-Wed windows; value labels printed above every fourth bar.</p><div class="charts">';
+  for (const r of kpis) {
+    const rows = (bm.status === 'ok' ? bm.data : []).filter((x) => x.brand === r.brand && x.market === r.market && (x.segment || 'all') === r.segment).sort((a, c) => (a.week_start < c.week_start ? -1 : 1)).slice(-13)
+      .map((x) => ({ w: x.week_start, c: x.organic_clicks === '' || x.organic_clicks == null ? null : +x.organic_clicks, r: x.organic_revenue === '' || x.organic_revenue == null ? null : +x.organic_revenue }));
+    b += '<div class="chart"><div class="ct">' + prEsc(prBM(r.brand, r.market)).toUpperCase() + '</div>' + prChart(rows, prBM(r.brand, r.market)) + '</div>';
+  }
+  b += '</div>';
+  const rankCol = (v) => (v == null ? PR.muted : v < 4 ? PR.up : v < 11 ? PR.warn : PR.down);
+  for (const brand of ['G2G', 'OffGamers']) {
+    const rows = fo.status === 'ok' ? fo.data.filter((r) => r.brand === brand && (S.wkMarket === 'all' || r.segment === S.wkMarket)) : [];
+    if (!rows.length) continue;
+    b += '<section class="pb"><h2>' + brand + ' — Top Focus Products per Service</h2><p class="desc">' + rows.length + (brand === 'G2G'
+      ? ' products from the Final Tier List, grouped by service. Most competitive keyword = the product’s Main Keyword with the best US rank this week (DataForSEO; GSC average position where DataForSEO has no check).'
+      : ' products from the OG_Final Tier List tab, grouped by service. Most competitive keyword = the product page’s US query with the most impressions this week; US rank = its GSC average position.') + '</p>';
+    for (const [svc, list] of d3.group(rows, (r) => r.service || 'Other')) {
+      const sorted = list.slice().sort((a, c) => (a.us_rank ?? 999) - (c.us_rank ?? 999)); const shown = sorted.slice(0, 5);
+      b += '<div class="svc"><span>' + prEsc(svc).toUpperCase() + '</span><span class="cnt">' + shown.length + ' of ' + sorted.length + ' shown</span></div>';
+      b += '<table class="fp"><colgroup><col style="width:42%"><col style="width:40%"><col style="width:10%"><col style="width:8%"></colgroup><thead><tr><th>Product</th><th>Most competitive keyword</th><th class="n">US rank</th><th class="n">WoW</th></tr></thead><tbody>';
+      for (const r of shown) {
+        const mv = r.movement == null ? '<span style="color:' + PR.muted + '">—</span>' : r.movement === 0 ? '<span style="color:' + PR.muted + '">flat</span>' : '<span style="color:' + (r.movement > 0 ? PR.up : PR.down) + '">' + (r.movement > 0 ? '▲' : '▼') + Math.abs(r.movement).toFixed(1) + '</span>';
+        const rk = r.us_rank == null ? '<span style="color:' + PR.muted + '">—</span>' : '<b style="color:' + rankCol(r.us_rank) + '">#' + SEO.fmt(r.us_rank, 'pos') + '</b>' + (r.rank_source === 'GSC' ? ' <span class="src">(GSC)</span>' : '');
+        b += '<tr><td><b>' + prEsc(r.product) + '</b><div class="path">' + prEsc(r.landing_url || '—') + '</div></td><td><b>' + prEsc(r.focus_keyword || '—') + '</b><div class="path">' + prEsc(r.ranked_url || '—') + '</div></td><td class="n">' + rk + '</td><td class="n">' + mv + '</td></tr>';
+      }
+      b += '</tbody></table>';
+    }
+    b += '</section>';
+  }
+  if (ai.status === 'ok' && ai.data.length) {
+    b += '<section class="keep"><h2>AI Source — ChatGPT · Perplexity · Gemini · Claude · Copilot</h2><p class="desc">GA4 users and revenue from sessions whose source is an AI assistant, latest Thu–Wed week against the week before.</p><div class="ai">';
+    for (const brand of [...new Set(ai.data.map((r) => r.brand))]) {
+      const rows = ai.data.filter((r) => r.brand === brand && (r.users || r.revenue || r.prev_users));
+      const u = d3.sum(rows, (r) => r.users), pu = d3.sum(rows, (r) => r.prev_users), rv = d3.sum(rows, (r) => r.revenue), prv = d3.sum(rows, (r) => r.prev_revenue);
+      b += '<div><div class="svc"><span>' + prEsc(brand).toUpperCase() + '</span></div><table class="ait"><thead><tr><th>Source</th><th class="n">Users</th><th class="n">WoW</th><th class="n">Revenue</th><th class="n">WoW</th></tr></thead><tbody>';
+      for (const r of rows) b += '<tr><td>' + prEsc(r.source) + '</td><td class="n">' + prTraffic(r.users) + '</td><td class="n">' + prPct(r.users_wow_pct) + '</td><td class="n">' + prUsd(r.revenue) + '</td><td class="n">' + prPct(r.revenue_wow_pct) + '</td></tr>';
+      b += '<tr class="tot"><td>Total</td><td class="n">' + prTraffic(u) + '</td><td class="n">' + prPct(SEO.pct(u, pu)) + '</td><td class="n">' + prUsd(rv) + '</td><td class="n">' + prPct(SEO.pct(rv, prv)) + '</td></tr></tbody></table></div>';
+    }
+    b += '</div></section>';
+  }
+  b += '<div class="method"><b>METHODOLOGY</b><br>Traffic = Google Search Console organic clicks from that country (USA / IDN). Revenue = GA4 totalRevenue of Organic Search sessions from that country. Main / Secondary market views count only the Final Tier List product pages of the market’s categories. US rank = DataForSEO rank (Google US) for G2G Main Keywords, else GSC average position. AI Source traffic = GA4 sessions whose source is an AI assistant domain. Weekly windows run Thursday → Wednesday.</div>';
+  const hdr = 'G2G SEO & AI Search Intelligence · ' + title;
+  const cssStr = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  const css = '@font-face{font-family:"Open Sans";font-weight:400;src:url(/fonts/open-sans-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Open Sans";font-weight:600;src:url(/fonts/open-sans-latin-600-normal.woff2) format("woff2")}@font-face{font-family:"Open Sans";font-weight:700;src:url(/fonts/open-sans-latin-700-normal.woff2) format("woff2")}'
+    + '@page{size:A4;margin:20mm 15mm 16mm;'
+    + '@top-left{content:' + cssStr(hdr) + ';width:100%;white-space:nowrap;font:700 8pt Arial,Helvetica,sans-serif;color:#111827;vertical-align:bottom;padding-bottom:5px;border-bottom:1.5pt solid ' + PR.red + '}'
+    + '@bottom-left{content:' + cssStr(label) + ';font:7.5pt Arial,Helvetica,sans-serif;color:#6B7280}'
+    + '@bottom-right{content:"Page " counter(page) " of " counter(pages);font:7.5pt Arial,Helvetica,sans-serif;color:#6B7280}}'
+    + '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;background:#fff;color:' + PR.ink + ';font:400 9pt/1.45 "Open Sans",Arial,sans-serif}'
+    + '.kicker{color:' + PR.red + ';font:700 7.5pt Arial,sans-serif;letter-spacing:.22em;margin:4px 0 6px}h1{font-size:21pt;font-weight:700;margin:0 0 2px;letter-spacing:-.01em}.sub{color:#4B5563;font-size:9.5pt;margin-bottom:12px}'
+    + '.callout{display:flex;gap:12px;align-items:center;background:#FEFCE8;border-left:3px solid #F59E0B;padding:9px 14px;margin:6px 0 14px;font-size:9.5pt}.callout .tag{color:#B45309;font:700 7.5pt Arial,sans-serif;letter-spacing:.2em;padding-right:12px;border-right:1px solid #D1D5DB}'
+    + 'hr{border:0;border-top:1px solid ' + PR.line + ';margin:12px 0}h2{font-size:13pt;font-weight:700;margin:16px 0 4px}.desc{color:' + PR.muted + ';font-size:8.5pt;margin:0 0 10px}'
+    + 'table{width:100%;border-collapse:collapse}th{background:' + PR.head + ';color:#4B5563;font:700 7pt Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:left;padding:7px 8px;border-bottom:1px solid ' + PR.line + '}td{padding:7px 8px;border-bottom:1px solid ' + PR.line + ';vertical-align:top}.n{text-align:right;white-space:nowrap}tr{break-inside:avoid}'
+    + 'table.kpi td{font-size:10pt;padding:10px 10px}table.kpi tbody tr:nth-child(even){background:#FAFAFB}'
+    + '.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.chart{border:1px solid #D1D5DB;border-radius:3px;padding:10px 10px 6px;break-inside:avoid}.ct{font:700 8pt Arial,sans-serif;letter-spacing:.16em;color:#374151;margin-bottom:2px}'
+    + '.pb{break-before:page}.svc{display:flex;justify-content:space-between;align-items:baseline;font:700 7.5pt Arial,sans-serif;letter-spacing:.14em;color:#4B5563;margin:14px 0 5px;break-after:avoid}.svc .cnt{font:400 7pt Arial,sans-serif;letter-spacing:0;color:' + PR.muted + '}'
+    + 'table.fp{table-layout:fixed;font-size:8pt}table.fp td{padding:5px 8px;overflow-wrap:anywhere}.path{color:' + PR.muted + ';font-size:6.8pt;margin-top:1px}.src{color:' + PR.warn + ';font-size:6.5pt}'
+    + '.keep{break-inside:avoid;margin-top:18px}.ai{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}table.ait{font-size:8pt}table.ait td{padding:5px 8px}tr.tot td{font-weight:700;border-top:1.5px solid #9CA3AF}'
+    + '.method{margin-top:22px;padding-top:8px;border-top:1px solid ' + PR.line + ';color:' + PR.muted + ';font-size:7.2pt;line-height:1.5;break-inside:avoid}.method b{letter-spacing:.14em;color:#4B5563}';
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + prEsc('G2G Weekly SEO Snapshot - ' + label) + '</title><style>' + css + '</style></head><body>' + b + '</body></html>';
+}
+// Print an HTML document (or a same-origin URL) from a hidden frame: the browser's print dialog → "Save as PDF".
+function wkPrintDoc(src, btn, label) {
+  document.querySelectorAll('iframe.wk-print-frame').forEach((f) => f.remove());
+  const f = document.createElement('iframe'); f.className = 'wk-print-frame'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:900px;height:1200px;border:0;opacity:0;pointer-events:none';
+  const done = () => { if (btn) { btn.disabled = false; btn.textContent = label || 'Download PDF'; } };
+  if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
+  const go = () => { setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { /* blocked */ } done(); }, 700); };
+  document.body.append(f);
+  if (src.html) { const doc = f.contentDocument; doc.open(); doc.write(src.html); doc.close(); (doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve()).then(go); }
+  else { f.onload = go; f.src = src.url; }
+}
+
 // A frozen, self-contained copy of the snapshot: the page's styles, the cards as they are drawn (charts are SVG), no scripts.
 function wkReportHTML(title) {
   const sec = document.getElementById('weekly').cloneNode(true);
@@ -1322,9 +1438,8 @@ function wkReportHTML(title) {
   document.querySelectorAll('#wk-pdf, #wk-create, #wk-refresh').forEach((b) => { b.hidden = false; });
   wkLoadReports();
   document.querySelectorAll('#wk-pdf').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('.g-wrap').forEach((w) => w.classList.add('g-print-weekly'));
-    const old = document.title; document.title = 'G2G Weekly SEO Snapshot';
-    setTimeout(() => { window.print(); document.title = old; }, 150);
+    const html = wkPrintHTML(); if (!html) return wkMsg('There is no week to export yet.');
+    wkPrintDoc({ html }, b);
   }));
   document.querySelectorAll('#wk-create').forEach((b) => b.addEventListener('click', async () => {
     const k = dash.data('weekly_kpis'); if (k.status !== 'ok' || !k.data.length) return wkMsg('There is no week to publish yet.');
@@ -1336,10 +1451,11 @@ function wkReportHTML(title) {
     WK_REDRAW.forEach((n) => dash.draw(n));
     await new Promise((r) => setTimeout(r, 300));
     const html = wkReportHTML('G2G Weekly SEO Snapshot · ' + label);
+    const printHtml = wkPrintHTML() || '';
     S.wkMarket = keep.m; S.wkOpen = keep.open; WK_REDRAW.forEach((n) => dash.draw(n));
     b.disabled = true; b.textContent = 'Publishing…';
     try {
-      const res = await fetch('api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, title: label, week: r0.week_start, html }) });
+      const res = await fetch('api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, title: label, week: r0.week_start, html, print_html: printHtml }) });
       if (!res.ok) throw new Error(res.status === 403 ? 'read only' : 'HTTP ' + res.status);
       const j = await res.json(); const a = el('a', null, location.origin + '/reports/' + slug); a.href = j.url; a.target = '_blank'; a.rel = 'noopener';
       const p = el('span'); p.append(document.createTextNode('Report page published (anyone with the link can open it): '), a); wkMsg(p, true); wkLoadReports();

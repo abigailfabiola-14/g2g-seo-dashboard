@@ -160,9 +160,11 @@ const sanitize = (html) => String(html)
   .replace(/<(iframe|object|embed|form|base|meta\s+http-equiv)\b[\s\S]*?>/gi, '')
   .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
   .replace(/(href|src|xlink:href)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"');
-function servePublicReport(req, res, slug) {
+function servePublicReport(req, res, slug, print) {
   if (!SLUG.test(slug)) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
-  const file = path.join(REPORTS_DIR, slug + '.html');
+  // /reports/<slug>/print = the A4 print layout saved with the report (older reports fall back to the page itself).
+  const printFile = path.join(REPORTS_DIR, slug + '.print.html');
+  const file = print && fs.existsSync(printFile) ? printFile : path.join(REPORTS_DIR, slug + '.html');
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, 'Report not found', { 'Content-Type': 'text/plain; charset=utf-8' });
     res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Security-Policy': REPORT_CSP, 'X-Frame-Options': 'SAMEORIGIN', 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow' });
@@ -175,7 +177,7 @@ async function handleReports(req, res, url) {
   if (req.method === 'DELETE') {
     const slug = url.searchParams.get('slug') || '';
     if (!SLUG.test(slug)) return json(res, 400, { error: 'bad slug' });
-    fs.rmSync(path.join(REPORTS_DIR, slug + '.html'), { force: true });
+    fs.rmSync(path.join(REPORTS_DIR, slug + '.html'), { force: true }); fs.rmSync(path.join(REPORTS_DIR, slug + '.print.html'), { force: true });
     fs.writeFileSync(REPORTS_INDEX, JSON.stringify(readReports().filter((r) => r.slug !== slug), null, 1));
     return json(res, 200, { ok: true });
   }
@@ -187,6 +189,7 @@ async function handleReports(req, res, url) {
   fs.mkdirSync(REPORTS_DIR, { recursive: true });
   const tmp = path.join(REPORTS_DIR, slug + '.html.tmp');
   fs.writeFileSync(tmp, sanitize(body.html)); fs.renameSync(tmp, path.join(REPORTS_DIR, slug + '.html'));
+  if (typeof body.print_html === 'string' && body.print_html.length > 100) fs.writeFileSync(path.join(REPORTS_DIR, slug + '.print.html'), sanitize(body.print_html));
   const entry = { slug, title: String(body.title || slug).slice(0, 200), week: String(body.week || '').slice(0, 100), published_at: new Date().toISOString() };
   fs.writeFileSync(REPORTS_INDEX, JSON.stringify([entry].concat(readReports().filter((r) => r.slug !== slug)), null, 1));
   return json(res, 200, { ok: true, url: '/reports/' + slug, report: entry });
@@ -216,8 +219,8 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/healthz') return send(res, 200, 'ok', { 'Content-Type': 'text/plain' });
   // Published Weekly Snapshot pages (and the fonts they use) open without signing in.
-  const rep = url.pathname.match(/^\/reports\/([^/]+)\/?$/);
-  if (rep && (req.method === 'GET' || req.method === 'HEAD')) return servePublicReport(req, res, decodeURIComponent(rep[1]).toLowerCase());
+  const rep = url.pathname.match(/^\/reports\/([^/]+)(\/print)?\/?$/);
+  if (rep && (req.method === 'GET' || req.method === 'HEAD')) return servePublicReport(req, res, decodeURIComponent(rep[1]).toLowerCase(), !!rep[2]);
   if (url.pathname.startsWith('/fonts/') && (req.method === 'GET' || req.method === 'HEAD')) return serveStatic(req, res, url);
   if (!authorized(req)) return send(res, 401, 'Authentication required', { 'WWW-Authenticate': 'Basic realm="G2G SEO Dashboard", charset="UTF-8"', 'Content-Type': 'text/plain' });
   try {
