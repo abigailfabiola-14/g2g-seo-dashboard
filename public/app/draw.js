@@ -718,7 +718,7 @@ dash.draw('bl-origin-sel', (sel) => {
   sel.value = blOrigin;
 });
 S.blEdit = null;
-const BL_OPTS = { link_type: ['dofollow', 'nofollow', 'sponsored', 'ugc'], status: ['Live', 'Pending', 'Lost', 'Nofollow changed'] };
+const BL_OPTS = { link_type: ['', 'Event', 'Rank Recovery', 'dofollow', 'nofollow', 'sponsored', 'ugc'], status: ['Live', 'Pending', 'Lost', 'Cancelled', 'Nofollow changed'] };
 async function blWrite(fn) {
   let ok = true;
   try { const db = await claude.use('db'); await fn(db); } catch (e) { ok = false; }
@@ -726,19 +726,19 @@ async function blWrite(fn) {
   return ok;
 }
 dash.draw('op-backlinks', (tb) => {
-  const d = dash.data('backlink_table'); if (statusMsg(tb, d, 14)) return;
+  const d = dash.data('backlink_table'); if (statusMsg(tb, d, 13)) return;
   const rows = d.data.filter((r) => (!blStatus || r.status === blStatus) && (!blOrigin || r.source === blOrigin) && (!blQ || String(r.placement_url || '').toLowerCase().includes(blQ)));
   const editing = (r) => S.blEdit === r.link_id;
   const inputs = {};
   const field = (f, kind) => ({ f, cls: f.endsWith('url') ? 'g-url' : '', render: (r, td) => {
     if (!editing(r)) {
-      if (f === 'status') { td.append(pill(r.status, r.status === 'Live' ? 'g-good' : r.status === 'Lost' ? 'g-bad' : 'g-warnc')); return; }
+      if (f === 'status') { td.append(pill(r.status, r.status === 'Live' ? 'g-good' : r.status === 'Lost' ? 'g-bad' : r.status === 'Cancelled' ? 'g-flat' : 'g-warnc')); return; }
       if (f === 'source') { td.append(pill(r.source, r.origin === 'Manual' ? 'g-good' : r.edited ? 'g-warnc' : 'g-flat')); return; }
       td.textContent = f === 'acquired' ? (r.acquired ? SEO.fmt(r.acquired, 'date') : '—') : (r[f] == null || r[f] === '' ? '—' : r[f]);
       return;
     }
     let inp;
-    if (BL_OPTS[f]) { inp = el('select', 'dash-select'); BL_OPTS[f].forEach((o) => inp.append(new Option(o, o))); if (r[f] && !BL_OPTS[f].includes(r[f])) inp.append(new Option(r[f], r[f])); }
+    if (BL_OPTS[f]) { inp = el('select', 'dash-select'); BL_OPTS[f].forEach((o) => inp.append(new Option(o || '—', o))); if (r[f] && !BL_OPTS[f].includes(r[f])) inp.append(new Option(r[f], r[f])); }
     else { inp = el('input', 'g-in'); if (kind) inp.type = kind; }
     inp.value = r[f] == null ? '' : r[f]; inp.setAttribute('aria-label', f.replace(/_/g, ' '));
     if (f === 'source' && r.source === r.origin) inp.placeholder = r.origin; // keep the default unless the team types a label
@@ -748,7 +748,7 @@ dash.draw('op-backlinks', (tb) => {
   fillTable(tb, sorted('op-backlinks', S.sort['op-backlinks'] ? rows : rows.slice().sort((a, b) => (String(a.acquired || '') < String(b.acquired || '') ? 1 : -1))), [
     { f: 'referring_domain' }, field('target_url'), field('anchor_text'), field('utm_source'), { f: 'referral_sessions', fmt: 'num', n: 1 }, chgCell('referral_change_pct', 'up'),
     field('link_type'), field('status'), field('acquired', 'date'), field('placement_url'),
-    { f: 'authority_score', fmt: 'num', n: 1 }, field('notes'), field('source'),
+    field('notes'), field('source'),
     { f: '', render: (r, td) => {
       const btn = (label, on, fn) => { const b = el('button', 'g-btn' + (on ? ' g-on' : ''), label); b.type = 'button'; b.style.marginRight = '4px'; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); td.append(b); };
       td.style.whiteSpace = 'nowrap';
@@ -760,7 +760,7 @@ dash.draw('op-backlinks', (tb) => {
         if (ok) { S.blEdit = null; dash.draw('op-backlinks'); }
       });
       btn('Cancel', false, () => { S.blEdit = null; dash.draw('op-backlinks'); });
-      if (r.origin === 'SEMrush (edited)') btn('Reset to SEMrush', false, async () => { if (await blWrite((db) => db.doc('data/team/backlink_edits/' + r.link_id).delete())) { S.blEdit = null; dash.draw('op-backlinks'); } });
+      if (r.edited && r.origin !== 'Manual') btn('Reset to ' + r.origin.replace(' (edited)', ''), false, async () => { if (await blWrite((db) => db.doc('data/team/backlink_edits/' + r.link_id).delete())) { S.blEdit = null; dash.draw('op-backlinks'); } });
       if (r.origin === 'Manual') btn('Delete', false, async () => { if (await blWrite((db) => db.doc('data/team/manual_backlinks/' + r.doc_id).delete())) { S.blEdit = null; dash.draw('op-backlinks'); } });
     } },
   ]);
@@ -768,7 +768,7 @@ dash.draw('op-backlinks', (tb) => {
 document.querySelectorAll('#form-backlink').forEach((f) => f.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const v = Object.fromEntries(new FormData(f).entries());
-  const row = { referring_domain: v.referring_domain.trim(), target_url: v.target_url.trim(), utm_source: (v.utm_source || '').trim(), source: (v.source || '').trim(), link_type: v.link_type, status: v.status, acquired: v.acquired || '', placement_url: (v.placement_url || '').trim(), anchor_text: (v.anchor_text || '').trim(), authority_score: v.authority_score || '', notes: (v.notes || '').trim(), created: new Date().toISOString().slice(0, 10) };
+  const row = { referring_domain: v.referring_domain.trim(), target_url: v.target_url.trim(), utm_source: (v.utm_source || '').trim(), source: (v.source || '').trim(), link_type: v.link_type, status: v.status, acquired: v.acquired || '', placement_url: (v.placement_url || '').trim(), anchor_text: (v.anchor_text || '').trim(), notes: (v.notes || '').trim(), created: new Date().toISOString().slice(0, 10) };
   if (await blWrite((db) => db.collection('data/team/manual_backlinks').add(row))) f.reset();
 }));
 // ================= 8. Technical

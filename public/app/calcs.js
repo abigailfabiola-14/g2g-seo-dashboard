@@ -735,10 +735,10 @@ dash.calc('partner_referral_summary', {
   },
 });
 dash.calc('backlink_table', {
-  title: 'Backlinks: SEMrush list with team edits and manual additions, plus partner referral sessions',
+  title: 'Backlinks: paid placement sheet (and SEMrush) with team edits and manual additions, plus partner referral sessions',
   description: 'SEMrush backlinks with any fields the team edited applied on top (the SEMrush file itself is unchanged), plus backlinks added by hand; each joined to GA4 utm_medium=pb sessions landing on its target URL with its utm_source (all pb sources when the link has no utm_source) in the selected period. Source = the team’s label, else where the row came from (SEMrush, SEMrush (edited), Manual).',
-  inputs: ['semrush_backlinks', 'backlink_edits', 'manual_backlinks', 'partner_referral_summary'],
-  fn: (semrush_backlinks, backlink_edits, manual_backlinks, partner_referral_summary) => {
+  inputs: ['semrush_backlinks', 'paid_backlinks', 'backlink_edits', 'manual_backlinks', 'partner_referral_summary'],
+  fn: (semrush_backlinks, paid_backlinks, backlink_edits, manual_backlinks, partner_referral_summary) => {
     const ref = new Map((partner_referral_summary || []).map((r) => [r.key, r]));
     const edits = new Map((backlink_edits || []).map((e) => [e.id, e]));
     const F = ['target_url', 'utm_source', 'link_type', 'status', 'acquired', 'placement_url', 'anchor_text', 'notes', 'source'];
@@ -750,12 +750,14 @@ dash.calc('backlink_table', {
       const r = ref.get(path(x.target_url) + (x.utm_source ? '\u0001' + x.utm_source.toLowerCase() : ''));
       return { ...x, source: x.source || x.origin, referral_sessions: r ? r.sessions : 0, referral_change_pct: r ? r.change_pct : null };
     };
-    const a = semrush_backlinks.map((x) => {
-      const e = edits.get(x.link_id); const row = { ...x, authority_score: +x.authority_score, utm_source: x.utm_source || '', notes: '', source: '', origin: 'SEMrush', edited: false };
-      if (e) { for (const f of F) if (e[f] != null && e[f] !== '') row[f] = e[f]; row.edited = true; row.origin = 'SEMrush (edited)'; }
-      return withRef(row);
-    });
-    const b = (manual_backlinks || []).map((x) => withRef({ link_id: 'M-' + x.id, doc_id: x.id, referring_domain: x.referring_domain, target_url: x.target_url, utm_source: x.utm_source || '', source: x.source || '', link_type: x.link_type, status: x.status, acquired: x.acquired, placement_url: x.placement_url, anchor_text: x.anchor_text, authority_score: x.authority_score === '' || x.authority_score == null ? null : +x.authority_score, notes: x.notes || '', origin: 'Manual', edited: false }));
+    // Team edits (Edit button) sit on top of the synced row and survive later syncs; Reset removes them.
+    const edited = (row, base) => { const e = edits.get(row.link_id); if (e) { for (const f of F) if (e[f] != null && e[f] !== '') row[f] = e[f]; row.edited = true; row.origin = base + ' (edited)'; } return withRef(row); };
+    // Paid placement sheet rows. Until SEMrush itself syncs, its bundled sample rows are left out once the sheet is in.
+    const paid = (paid_backlinks || []).map((x) => edited({ ...x, sheet_row: +x.sheet_row || null, source: '', origin: 'Paid placement sheet', edited: false }, 'Paid placement sheet'));
+    const st = (typeof window !== 'undefined' && window.__syncStatus && window.__syncStatus.sources) || {};
+    const semrushLive = !!(st.semrush && (st.semrush.status === 'ok' || st.semrush.end));
+    const a = paid.length && !semrushLive ? paid : paid.concat(semrush_backlinks.map((x) => edited({ ...x, utm_source: x.utm_source || '', notes: '', source: '', origin: 'SEMrush', edited: false }, 'SEMrush')));
+    const b = (manual_backlinks || []).map((x) => withRef({ link_id: 'M-' + x.id, doc_id: x.id, referring_domain: x.referring_domain, target_url: x.target_url, utm_source: x.utm_source || '', source: x.source || '', link_type: x.link_type, status: x.status, acquired: x.acquired, placement_url: x.placement_url, anchor_text: x.anchor_text, notes: x.notes || '', origin: 'Manual', edited: false }));
     return a.concat(b);
   },
 });

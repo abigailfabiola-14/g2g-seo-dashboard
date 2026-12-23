@@ -104,6 +104,10 @@
       "file": "screaming_frog_crawls.csv",
       "format": "csv"
     },
+    "paid_backlinks": {
+      "file": "paid_backlinks.csv",
+      "format": "csv"
+    },
     "semrush_backlinks": {
       "file": "semrush_backlinks.csv",
       "format": "csv"

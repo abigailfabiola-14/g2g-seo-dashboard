@@ -149,6 +149,25 @@ What it downloads (daily, so every figure follows the selected period): brands (
 - When the selected period ends on the latest day, Peec AI data up to today is included.
 The AI referral traffic KPI is GA4 sessions whose session source matches `GA4_AI_SOURCE_REGEX` (default: chatgpt, openai, perplexity, gemini.google, copilot, claude.ai, meta.ai, grok, deepseek, mistral, you.com, phind), downloaded by the GA4 sync into `ga4_ai_referrals_daily.json`. The Performance matrix and Top rankings use Peec AI's topics and prompt tags. The Weekly Snapshot AI table still uses sample data. Run only Peec AI: `node sync/run-all.js peec`.
 
+## Paid placement sheet (Off-page › Backlink monitoring)
+
+Set `PAID_BACKLINK_SHEET_ID` in Coolify to the sheet's ID, or paste its whole link (the tab in the link's `#gid=` is used). Optional `PAID_BACKLINK_TAB` picks a tab by name; otherwise the linked tab, else the first tab. It is read with the signed-in Google account (no new permission), daily with the other sources; run only this part with `node sync/run-all.js paidlinks`.
+
+Columns are matched by header name: Title, Keyword, Site, Provider Email, Sub Date, Post Date, Link, Product Page (others are ignored). Month rows ("March 2026") and subtotal rows are skipped; a Keyword row starts a new campaign and its Keyword and Product Page carry down to the rows below.
+
+| Dashboard | From the sheet |
+|---|---|
+| Referring domain | Site (or the Link's domain when Site has no domain) |
+| Target URL / utm_source | Product Page, without / from its `?utm_source=` |
+| Anchor text | Keyword |
+| Status | Live = Link is a URL; Cancelled = Provider says deleted; otherwise Pending |
+| Acquired | Post Date |
+| Placement URL | Link |
+| Notes | only free text typed in the Post Date or Link cell |
+| Link type | Link Type column if the sheet has one (e.g. Event, Rank Recovery); like Keyword, a value on a campaign's first row carries down, a row's own value wins |
+
+Edit on the dashboard saves on top of the sheet row and survives later syncs; "Reset to Paid placement sheet" removes the edit. The sheet itself is never changed. Until SEMrush is synced, its sample rows are hidden once the sheet is in.
+
 ## External factors (Google updates + SEO News & Keyword Radar)
 
 The Overview's **External Factors & Search Industry Insights** table is filled by the daily sync from two sources:

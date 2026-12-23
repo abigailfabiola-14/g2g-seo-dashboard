@@ -121,7 +121,7 @@
 
   // Boot: read config, then let the page scripts (already registered) draw.
   const addDays = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-  const SOURCE_NAMES = { gsc: 'GSC', ga4: 'GA4', dataforseo: 'DataForSEO', peec: 'Peec AI', tierlist: 'Final Tier List' };
+  const SOURCE_NAMES = { gsc: 'GSC', ga4: 'GA4', dataforseo: 'DataForSEO', peec: 'Peec AI', tierlist: 'Final Tier List', events: 'External events', paidlinks: 'Paid placement sheet' };
   // _sync.json says which sources are live and what dates the data covers (sample copy until the first sync).
   function showSync(st) {
     const live = Object.entries((st && st.sources) || {}).filter(([, v]) => v.status === 'ok' || v.end);

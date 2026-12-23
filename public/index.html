@@ -563,7 +563,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
     <div class="g-card" id="op-backlinks" data-embeddable>
       <div class="g-card-head"><h3 class="g-h3">Backlink monitoring</h3>
         <div class="g-btn-row">
-          <label class="g-field">Status<select class="dash-select" id="bl-status"><option value="">All statuses</option><option>Live</option><option>Lost</option><option>Nofollow changed</option><option>Pending</option></select></label>
+          <label class="g-field">Status<select class="dash-select" id="bl-status"><option value="">All statuses</option><option>Live</option><option>Pending</option><option>Lost</option><option>Cancelled</option><option>Nofollow changed</option></select></label>
           <label class="g-field">Source<select class="dash-select" id="bl-origin" data-draw="bl-origin-sel" data-source="backlink_table"><option value="">All sources</option></select></label>
           <label class="g-field">Placement URL<input class="g-in" id="bl-q" type="search" placeholder="Search placement URLs"></label>
           <button type="button" class="g-btn g-on" id="bl-add-btn">Add backlink</button>
@@ -575,20 +575,19 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
           <label class="g-field">Target URL<input class="g-in" name="target_url" required placeholder="/categories/…"></label>
           <label class="g-field">utm_source<input class="g-in" name="utm_source" placeholder="e.g. reddit"></label>
           <label class="g-field">Source<input class="g-in" name="source" placeholder="Manual"></label>
-          <label class="g-field">Link type<select class="dash-select" name="link_type"><option>dofollow</option><option>nofollow</option><option>sponsored</option><option>ugc</option></select></label>
-          <label class="g-field">Status<select class="dash-select" name="status"><option>Live</option><option>Pending</option><option>Lost</option><option>Nofollow changed</option></select></label>
+          <label class="g-field">Link type<select class="dash-select" name="link_type"><option value="">—</option><option>Event</option><option>Rank Recovery</option><option>dofollow</option><option>nofollow</option><option>sponsored</option><option>ugc</option></select></label>
+          <label class="g-field">Status<select class="dash-select" name="status"><option>Live</option><option>Pending</option><option>Lost</option><option>Cancelled</option><option>Nofollow changed</option></select></label>
           <label class="g-field">Acquired<input class="g-in" type="date" name="acquired"></label>
-          <label class="g-field">Authority Score<input class="g-in" type="number" min="0" max="100" name="authority_score"></label>
           <label class="g-field g-wide">Placement URL<input class="g-in" name="placement_url" placeholder="https://…"></label>
           <label class="g-field g-wide">Anchor text<input class="g-in" name="anchor_text"></label>
           <label class="g-field g-wide">Notes<input class="g-in" name="notes"></label>
           <div><button type="submit" class="g-btn g-on">Save backlink</button></div>
         </form>
       </details>
-      <p class="g-purpose">Referral sessions are GA4 sessions with utm_medium=pb landing on the target URL from the link’s utm_source, in the selected period; a link without a utm_source shows all utm_medium=pb sessions to its target URL. utm_source is read from the target URL’s ?utm_source= when it has one; otherwise enter it with Edit. Click Edit on a row to correct it, including Source; edits are saved separately and never change the SEMrush import.</p>
+      <p class="g-purpose">Referral sessions are GA4 sessions with utm_medium=pb landing on the target URL from the link’s utm_source, in the selected period; a link without a utm_source shows all utm_medium=pb sessions to its target URL. utm_source is read from the target URL’s ?utm_source= when it has one; otherwise enter it with Edit. Rows come from the paid placement sheet (synced daily): Keyword → anchor text, Product Page → target URL, Post Date → acquired, Link → placement URL; Link Type → link type; Live = has a placement link, Cancelled = marked deleted, otherwise Pending. Click Edit on a row to update it for tracking, including Notes and Source; edits are saved on the dashboard, survive the next sync and never change the sheet.</p>
       <p class="g-msg" id="bl-msg" hidden>That wasn’t saved. Only editors of this dashboard can change backlinks.</p>
       <div class="g-tw"><table class="g-t" data-source="backlink_table" data-row-key="link_id" data-table="op-backlinks">
-        <thead><tr><th data-field="referring_domain" data-sort="referring_domain">Referring domain</th><th data-field="target_url" data-sort="target_url">Target URL</th><th data-field="anchor_text" data-sort="anchor_text">Anchor text</th><th data-field="utm_source" data-sort="utm_source">utm_source</th><th class="n" data-field="referral_sessions" data-sort="referral_sessions">Referral sessions</th><th class="n" data-field="referral_change_pct" data-sort="referral_change_pct">Δ</th><th data-field="link_type" data-sort="link_type">Link type</th><th data-field="status" data-sort="status">Status</th><th data-field="acquired" data-sort="acquired">Acquired</th><th data-field="placement_url" data-sort="placement_url">Placement URL</th><th class="n" data-field="authority_score" data-sort="authority_score">Authority Score</th><th data-field="notes">Notes</th><th data-field="source" data-sort="source">Source</th><th>Edit</th></tr></thead>
+        <thead><tr><th data-field="referring_domain" data-sort="referring_domain">Referring domain</th><th data-field="target_url" data-sort="target_url">Target URL</th><th data-field="anchor_text" data-sort="anchor_text">Anchor text</th><th data-field="utm_source" data-sort="utm_source">utm_source</th><th class="n" data-field="referral_sessions" data-sort="referral_sessions">Referral sessions</th><th class="n" data-field="referral_change_pct" data-sort="referral_change_pct">Δ</th><th data-field="link_type" data-sort="link_type">Link type</th><th data-field="status" data-sort="status">Status</th><th data-field="acquired" data-sort="acquired">Acquired</th><th data-field="placement_url" data-sort="placement_url">Placement URL</th><th data-field="notes">Notes</th><th data-field="source" data-sort="source">Source</th><th>Edit</th></tr></thead>
         <tbody data-draw="op-backlinks"></tbody>
       </table></div>
     </div>
@@ -832,7 +831,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261223k"></script>
-<script src="app/start.js?v=20261223k"></script>
+<script src="app/runtime.js?v=20261223m"></script>
+<script src="app/start.js?v=20261223m"></script>
 </body>
 </html>
