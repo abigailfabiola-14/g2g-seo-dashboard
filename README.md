@@ -153,9 +153,10 @@ The AI referral traffic KPI is GA4 sessions whose session source matches `GA4_AI
 
 Thursday–Wednesday weeks, the latest complete one against the week before, synced daily (and on **Refresh data**) by `sync/snapshot.js`:
 
-- **KPI cards and 13-week charts:** GSC organic clicks with a country filter and GA4 organic revenue (`GA4_ORGANIC_CHANNEL`) by `countryId`, per brand and market. Markets come from `SNAPSHOT_MARKETS` (default `US,ID`; the first is the "Main market").
+- **KPI cards and 13-week charts:** GSC organic clicks with a country filter and GA4 organic revenue (`GA4_ORGANIC_CHANNEL`) by `countryId`, per brand and market. Countries come from `SNAPSHOT_MARKETS` (default `US,ID`).
 - **Brands:** G2G (`GSC_SITE_URL`, `GA4_PROPERTY_ID`) and OffGamers when `OFFGAMERS_GSC_SITE_URL` and/or `OFFGAMERS_GA4_PROPERTY_ID` are set. The signed-in Google account needs access to both OffGamers properties.
-- **Top focus products per service (G2G):** every Final Tier List product by category; most competitive keyword = its Main Keyword with the best US rank that week (DataForSEO, else GSC average position). OffGamers focus products are not connected yet.
+- **Top focus products per service:** G2G = every Final Tier List product by category; most competitive keyword = its Main Keyword with the best US rank that week (DataForSEO, else GSC average position). OffGamers = the `OG_Final Tier List` tab of the same sheet (`OG_TIER_LIST_TAB`; columns Tier, Category, Product Name, URL); most competitive keyword = the product page's US query with the most impressions that week, rank = its GSC average position.
+- **Market filter** (All / Main / Secondary market) = groups of tier-list categories. Main and Secondary KPIs and charts count only the tier-list product pages of those categories (URL path, locale prefix and sub-pages such as /offer/… folded in). Defaults: G2G main = Gift Cards, Top Up, Software & Apps (Account), Platform Engagement; G2G secondary = Accounts, Item, Skin, Game Coins, Boosting; OffGamers main = Payment Card, Games, Gift Cards, Software Category, Software, Telco. Override with comma lists in `SNAPSHOT_MAIN_G2G`, `SNAPSHOT_SECONDARY_G2G`, `SNAPSHOT_MAIN_OFFGAMERS`, `SNAPSHOT_SECONDARY_OFFGAMERS`.
 - **AI Source:** GA4 users and revenue from AI assistant sources (`GA4_AI_SOURCE_REGEX`), last two weeks.
 
 Buttons (standalone site only):

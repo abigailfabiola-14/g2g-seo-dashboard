@@ -152,6 +152,10 @@
       "file": "weekly_brand_market.csv",
       "format": "csv"
     },
+    "weekly_segments": {
+      "file": "weekly_segments.csv",
+      "format": "csv"
+    },
     "weekly_focus_products": {
       "file": "weekly_focus_products.csv",
       "format": "csv"

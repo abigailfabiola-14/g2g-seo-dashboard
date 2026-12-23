@@ -891,8 +891,9 @@ document.querySelectorAll('#form-action').forEach((f) => f.addEventListener('sub
 
 // ================= 10. Weekly snapshot
 S.wkMarket = 'all'; S.wkOpen = new Set(); S.wkReports = null;
-const wkMarkets = () => { const d = dash.data('weekly_brand_market'); return d.status === 'ok' ? [...new Set(d.data.map((r) => r.market))] : []; };
-const wkShow = (m) => { if (S.wkMarket === 'all') return true; const ms = wkMarkets(); return S.wkMarket === 'main' ? m === ms[0] : m !== ms[0]; };
+// Market filter = a group of tier-list categories (Main / Secondary market), applied to KPIs, trend charts and focus products.
+const wkSeg = (r) => (r.segment || 'all') === S.wkMarket;
+const WK_REDRAW = ['wk-market', 'wk-market-note', 'wk-kpis', 'wk-trends', 'wk-focus', 'wk-focus-note'];
 const wkSynced = () => { const s = window.__syncStatus && window.__syncStatus.sources && window.__syncStatus.sources.snapshot; return s && (s.synced_at || s.failed_at) ? s : null; };
 // ISO week number of the week's Thursday start.
 const isoWeek = (iso) => { const d = new Date(iso + 'T00:00:00Z'); const day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day + 3); const y = new Date(Date.UTC(d.getUTCFullYear(), 0, 4)); return 1 + Math.round(((d - y) / 864e5 - 3 + ((y.getUTCDay() + 6) % 7)) / 7); };
@@ -907,14 +908,23 @@ dash.draw('wk-head', (node) => {
   node.textContent = t;
 });
 dash.draw('wk-market', (host) => {
-  const ms = wkMarkets(); const opts = [['all', 'All markets']].concat(ms.length ? [['main', 'Main market · ' + ms[0]]] : [], ms.length > 1 ? [['secondary', 'Secondary market · ' + ms.slice(1).join(', ')]] : []);
+  const opts = [['all', 'All markets'], ['main', 'Main market'], ['secondary', 'Secondary market']];
   host.replaceChildren(...opts.map(([k, label]) => { const b = el('button', 'g-btn' + (S.wkMarket === k ? ' g-on' : ''), label); b.type = 'button'; b.setAttribute('aria-pressed', S.wkMarket === k ? 'true' : 'false');
-    b.addEventListener('click', () => { S.wkMarket = k; ['wk-market', 'wk-kpis', 'wk-trends'].forEach((n) => dash.draw(n)); }); return b; }));
+    b.addEventListener('click', () => { S.wkMarket = k; WK_REDRAW.forEach((n) => dash.draw(n)); }); return b; }));
+});
+dash.draw('wk-market-note', (node) => {
+  if (S.wkMarket === 'all') { node.textContent = ''; return; }
+  const d = dash.data('weekly_segments'); const rows = d.status === 'ok' ? d.data.filter((r) => r.segment === S.wkMarket) : [];
+  const by = d3.group(rows, (r) => r.brand);
+  const parts = [...by].map(([b, list]) => b + ' – ' + list.map((r) => r.category).join(', '));
+  node.textContent = 'Showing ' + (S.wkMarket === 'main' ? 'Main' : 'Secondary') + ' market: ' + (parts.join('; ') || 'no categories') + '. KPIs, Historical trend and Focus products count only the Final Tier List product pages of these categories.';
 });
 dash.draw('wk-kpis', (host) => {
   const d = dash.data('weekly_kpis'); if (failed(host, d)) return;
-  const rows = d.data.filter((r) => wkShow(r.market) && (r.clicks != null || r.revenue != null));
-  if (!rows.length) return empty(host, 'No weekly numbers yet.');
+  const rows = d.data.filter((r) => wkSeg(r) && (r.clicks != null || r.revenue != null));
+  host.style.gridTemplateColumns = '';
+  if (!rows.length) return empty(host, S.wkMarket === 'all' ? 'No weekly numbers yet.' : 'The Main / Secondary market split appears after the next sync (Refresh data).');
+  host.style.gridTemplateColumns = 'repeat(' + Math.min(rows.length, 4) + ', minmax(0, 1fr))';
   host.replaceChildren(...rows.map((r) => {
     const card = el('div', 'g-card wk-kpi'); card.append(el('span', 'g-kpi-l', r.brand + '-' + r.market));
     const chg = (v) => { const s = el('span', 'g-chg ' + SEO.tone(v, 'up'), v == null ? '—' : SEO.fmt(v, 'pct') + ' WoW'); return s; };
@@ -949,10 +959,12 @@ function wkChart(host, rows, bar, line, label) {
 const WK_BAR = ['#5FA8E8', '#B89AE6', '#D8935A', '#F2545B', '#4FC1B0', '#D8B45A'];
 dash.draw('wk-trends', (host) => {
   const d = dash.data('weekly_brand_market'); if (failed(host, d)) return;
-  const k = dash.data('weekly_kpis'); const combos = k.status === 'ok' ? k.data.filter((r) => r.clicks != null || r.revenue != null) : [];
+  const k = dash.data('weekly_kpis'); const all = k.status === 'ok' ? k.data.filter((r) => r.clicks != null || r.revenue != null) : [];
+  const keys = [...new Set(all.map((r) => r.bm))]; // one colour per brand-country, whatever the market filter
+  const combos = all.filter(wkSeg);
   host.replaceChildren(); const todo = [];
-  combos.forEach((cb, i) => {
-    if (!wkShow(cb.market)) return;
+  combos.forEach((cb) => {
+    const i = keys.indexOf(cb.bm);
     const card = el('div', 'g-card'); card.append(el('span', 'g-kpi-l', cb.brand + '-' + cb.market));
     const lg = el('div', 'g-legend'); lg.style.margin = '4px 0';
     const s1 = el('span'); const i1 = el('i', 'g-sw-dot'); i1.style.background = WK_BAR[i % WK_BAR.length]; s1.append(i1, document.createTextNode('Organic clicks'));
@@ -961,20 +973,21 @@ dash.draw('wk-trends', (host) => {
   });
   // Charts are drawn once every card is in the grid, so each one measures its own column.
   todo.forEach(([ch, cb, i]) => {
-    const rows = d.data.filter((r) => r.brand === cb.brand && r.market === cb.market).sort((a, b) => (a.week_start < b.week_start ? -1 : 1)).slice(-13)
+    const rows = d.data.filter((r) => r.brand === cb.brand && r.market === cb.market && (r.segment || 'all') === cb.segment).sort((a, b) => (a.week_start < b.week_start ? -1 : 1)).slice(-13)
       .map((r) => ({ w: r.week_start, we: r.week_end, c: r.organic_clicks === '' || r.organic_clicks == null ? null : +r.organic_clicks, r: r.organic_revenue === '' || r.organic_revenue == null ? null : +r.organic_revenue }));
     wkChart(ch, rows, WK_BAR[i % WK_BAR.length], '#4CAF78', cb.brand + ' ' + cb.market);
   });
-  if (!host.children.length) empty(host, 'No weeks for this market.');
+  if (!host.children.length) empty(host, S.wkMarket === 'all' ? 'No weeks yet.' : 'The Main / Secondary market split appears after the next sync (Refresh data).');
 });
 dash.draw('wk-focus-note', (node) => {
-  const d = dash.data('weekly_focus'); const rows = d.status === 'ok' ? d.data.filter((r) => r.brand === node.dataset.brand) : [];
+  const d = dash.data('weekly_focus'); const rows = d.status === 'ok' ? d.data.filter((r) => r.brand === node.dataset.brand && (S.wkMarket === 'all' || r.segment === S.wkMarket)) : [];
   if (node.dataset.brand === 'G2G') node.textContent = rows.length + ' products from the Final Tier List, grouped by service. Most competitive keyword = the product’s Main Keyword with the best US rank this week (DataForSEO; GSC average position where DataForSEO has no check). WoW: positive = improved.';
-  else node.textContent = rows.length ? rows.length + ' products (sample list until OffGamers focus products are connected).' : '';
+  else node.textContent = !rows.length ? '' : rows.some((r) => r.rank_source === 'GSC') ? rows.length + ' products from the OG_Final Tier List tab, grouped by service. Most competitive keyword = the product page’s US query with the most impressions this week; US rank = its GSC average position. WoW: positive = improved.'
+    : rows.length + ' products (sample list until OffGamers is connected).';
 });
 dash.draw('wk-focus', (host) => {
   const d = dash.data('weekly_focus'); if (failed(host, d)) return;
-  const brand = host.dataset.brand; const rows = d.data.filter((r) => r.brand === brand);
+  const brand = host.dataset.brand; const rows = d.data.filter((r) => r.brand === brand && (S.wkMarket === 'all' || r.segment === S.wkMarket));
   wkHide(host, !rows.length); if (!rows.length) { host.replaceChildren(); return; }
   host.replaceChildren();
   const tierN = (t) => { const n = parseInt(String(t || '').replace(/\D/g, ''), 10); return isNaN(n) ? 99 : n; };
@@ -985,7 +998,9 @@ dash.draw('wk-focus', (host) => {
     const right = el('span'); right.append(el('span', 'g-muted', shown.length + ' of ' + sorted.length + ' shown'));
     if (sorted.length > 5) { const b = el('button', 'g-link wk-controls', open ? ' · Show top 5' : ' · Show all'); b.type = 'button'; b.addEventListener('click', () => { if (open) S.wkOpen.delete(key); else S.wkOpen.add(key); dash.draw('wk-focus'); }); right.append(b); }
     h.append(right); sec.append(h);
-    const tw = el('div', 'g-tw'); const t = el('table', 'g-t'); const th = el('thead'); const tr = el('tr');
+    // Same column widths in every service table (and in both brands' cards), so the columns line up down the page.
+    const tw = el('div', 'g-tw'); const t = el('table', 'g-t wk-ft'); const cg = el('colgroup'); ['wk-c1', 'wk-c2', 'wk-c3', 'wk-c4'].forEach((c) => cg.append(el('col', c))); t.append(cg);
+    const th = el('thead'); const tr = el('tr');
     [['Product', ''], ['Most competitive keyword', ''], ['US rank', 'n'], ['WoW', 'n']].forEach(([x, c]) => tr.append(el('th', c, x))); th.append(tr);
     const tb = el('tbody');
     for (const r of shown) {
@@ -1266,10 +1281,10 @@ function wkReportHTML(title) {
     const slug = isoWeek(r0.week_start) + '-' + month + '-' + r0.week_start.slice(0, 4);
     // Publish what everyone should see: all markets and the top 5 per service.
     const keep = { m: S.wkMarket, open: new Set(S.wkOpen) }; S.wkMarket = 'all'; S.wkOpen.clear();
-    ['wk-market', 'wk-kpis', 'wk-trends', 'wk-focus'].forEach((n) => dash.draw(n));
+    WK_REDRAW.forEach((n) => dash.draw(n));
     await new Promise((r) => setTimeout(r, 300));
     const html = wkReportHTML('G2G Weekly SEO Snapshot · ' + label);
-    S.wkMarket = keep.m; S.wkOpen = keep.open; ['wk-market', 'wk-kpis', 'wk-trends', 'wk-focus'].forEach((n) => dash.draw(n));
+    S.wkMarket = keep.m; S.wkOpen = keep.open; WK_REDRAW.forEach((n) => dash.draw(n));
     b.disabled = true; b.textContent = 'Publishing…';
     try {
       const res = await fetch('api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, title: label, week: r0.week_start, html }) });

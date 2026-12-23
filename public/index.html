@@ -152,6 +152,12 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 .wk-pub small{display:block;color:var(--g2g-text-3)}
 .g-report .wk-controls,.g-report [hidden]{display:none!important}
 .wk-none{display:none!important}
+.wk-trends{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--cds-gap-md)}
+.wk-ft{table-layout:fixed;width:100%}.wk-ft col.wk-c1{width:38%}.wk-ft col.wk-c2{width:40%}.wk-ft col.wk-c3{width:12%}.wk-ft col.wk-c4{width:10%}
+.wk-ft td,.wk-ft th{overflow-wrap:anywhere}
+.wk-market-note{margin:0 0 var(--cds-gap-sm)}
+@media (max-width:900px){.wk-trends{grid-template-columns:minmax(0,1fr)}.wk-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
 .g-muted{color:var(--g2g-text-3);font-weight:400}
 .g-msg-ok{color:var(--g2g-text-2)}
 .g-report{max-width:1200px;margin:0 auto;padding:24px}
@@ -785,11 +791,12 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
     <p class="g-msg wk-controls" id="wk-msg" hidden></p>
     <details class="g-card wk-controls" id="wk-published" hidden><summary class="g-h3" style="cursor:pointer">Published reports <span class="g-muted" data-draw="wk-pub-count"></span></summary><div data-draw="wk-published"></div></details>
     <div class="g-btn-row wk-controls wk-bar"><div class="g-btn-row" id="wk-market" role="group" aria-label="Market" data-draw="wk-market" data-source="weekly_brand_market"></div><button type="button" class="g-btn wk-btn-pdf" id="wk-pdf" hidden>Download PDF</button></div>
-    <div class="g-grid" id="wk-kpis" data-draw="wk-kpis" data-source="weekly_kpis"></div>
+    <p class="g-purpose g-note-auto wk-market-note" data-draw="wk-market-note" data-source="weekly_segments"></p>
+    <div class="g-grid wk-kpis" id="wk-kpis" data-draw="wk-kpis" data-source="weekly_kpis"></div>
     <div class="g-card" id="wk-trend" data-embeddable>
       <h3 class="g-h3">Historical Trend · Last 13 Weeks</h3>
       <p class="g-purpose">Weekly organic clicks (GSC, bars, left axis) and organic revenue (GA4, line, right axis), Thursday–Wednesday weeks. One chart per brand and market.</p>
-      <div class="g-grid-2" data-draw="wk-trends" data-source="weekly_brand_market"></div>
+      <div class="wk-trends" data-draw="wk-trends" data-source="weekly_brand_market"></div>
     </div>
     <div class="g-card" id="wk-focus-g2g" data-embeddable>
       <h3 class="g-h3">G2G · Top Focus Products per Service</h3>
@@ -832,7 +839,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261223o"></script>
-<script src="app/start.js?v=20261223o"></script>
+<script src="app/runtime.js?v=20261224a"></script>
+<script src="app/start.js?v=20261224a"></script>
 </body>
 </html>

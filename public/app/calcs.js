@@ -653,19 +653,21 @@ const WK_BRANDS = ['G2G', 'OffGamers'];
 const wkLive = () => { const s = typeof window !== 'undefined' && window.__syncStatus && window.__syncStatus.sources && window.__syncStatus.sources.snapshot; return !!(s && (s.status === 'ok' || s.status === 'partial' || s.week)); };
 dash.calc('weekly_kpis', {
   title: 'Weekly KPIs by brand and market',
-  description: 'Latest complete Thursday–Wednesday week vs the week before: GSC organic clicks (that country) and GA4 organic revenue (that country) per brand and market.',
+  description: 'Latest complete Thursday–Wednesday week vs the week before: GSC organic clicks (that country) and GA4 organic revenue (that country) per brand and country, for the whole site (segment all) and for the Main / Secondary market (only the tier-list product pages of that market’s categories).',
   inputs: ['weekly_brand_market'],
   fn: (weekly_brand_market) => {
     const weeks = [...new Set(weekly_brand_market.map((x) => x.week_start))].sort();
     const w1 = weeks[weeks.length - 1], w0 = weeks[weeks.length - 2];
     const markets = [...new Set(weekly_brand_market.map((x) => x.market))];
     const brands = WK_BRANDS.filter((b) => weekly_brand_market.some((x) => x.brand === b)).concat([...new Set(weekly_brand_market.map((x) => x.brand))].filter((b) => !WK_BRANDS.includes(b)));
-    const get = (w, b, m) => weekly_brand_market.find((x) => x.week_start === w && x.brand === b && x.market === m) || {};
+    const segOf = (x) => x.segment || 'all';
+    const get = (w, b, m, s) => weekly_brand_market.find((x) => x.week_start === w && x.brand === b && x.market === m && segOf(x) === s) || {};
     const v = (x) => (x === '' || x == null ? null : +x);
+    const segs = ['all'].concat(['main', 'secondary'].filter((s) => weekly_brand_market.some((x) => x.segment === s)));
     const out = [];
-    for (const b of brands) for (const [mi, m] of markets.entries()) {
-      const c = get(w1, b, m), p = get(w0, b, m);
-      out.push({ bm: b + ' ' + m, brand: b, market: m, market_rank: mi, week_start: w1, week_end: c.week_end, clicks: v(c.organic_clicks), clicks_wow_pct: SEO.pct(v(c.organic_clicks), v(p.organic_clicks)), revenue: v(c.organic_revenue), revenue_wow_pct: SEO.pct(v(c.organic_revenue), v(p.organic_revenue)) });
+    for (const s of segs) for (const b of brands) for (const [mi, m] of markets.entries()) {
+      const c = get(w1, b, m, s), p = get(w0, b, m, s); if (!c.week_start) continue;
+      out.push({ segment: s, bm: b + ' ' + m, brand: b, market: m, market_rank: mi, week_start: w1, week_end: c.week_end, clicks: v(c.organic_clicks), clicks_wow_pct: SEO.pct(v(c.organic_clicks), v(p.organic_clicks)), revenue: v(c.organic_revenue), revenue_wow_pct: SEO.pct(v(c.organic_revenue), v(p.organic_revenue)) });
     }
     return out;
   },
@@ -673,8 +675,9 @@ dash.calc('weekly_kpis', {
 dash.calc('weekly_focus', {
   title: 'Top focus products per service, US rank week over week',
   description: 'G2G: every Final Tier List product, grouped by category (service). Its most competitive keyword = the Main Keyword with the best (lowest) US rank in the latest Thursday–Wednesday week: mean DataForSEO rank that week, or GSC average position (impression-weighted) for keyword + product page when DataForSEO has no check. WoW = last week’s rank − this week’s for that keyword (positive = improved). OffGamers: sample list until its focus products are connected.',
-  inputs: ['tier_list', 'main_keyword_assignments', 'dataforseo_rank_daily', 'gsc_query_page_daily', 'weekly_brand_market', 'weekly_focus_products'],
-  fn: (tier_list, mka, dfs, gqp, weekly_brand_market, weekly_focus_products) => {
+  inputs: ['tier_list', 'main_keyword_assignments', 'dataforseo_rank_daily', 'gsc_query_page_daily', 'weekly_brand_market', 'weekly_focus_products', 'weekly_segments'],
+  fn: (tier_list, mka, dfs, gqp, weekly_brand_market, weekly_focus_products, weekly_segments) => {
+    const segOf = (brand, cat) => { const c = String(cat || '').trim().toLowerCase(); const r = weekly_segments.find((x) => x.brand === brand && String(x.category).trim().toLowerCase() === c); return r ? r.segment : ''; };
     const weeks = [...new Set(weekly_brand_market.map((x) => x.week_start))].sort();
     const ws = weeks[weeks.length - 1]; if (!ws) return [];
     const W1 = [ws, SEO.addDays(ws, 6)], W0 = [SEO.addDays(ws, -7), SEO.addDays(ws, -1)];
@@ -709,12 +712,15 @@ dash.calc('weekly_focus', {
       }
       const cur = best && best.cur != null ? SEO.r1(best.cur) : null, prev = best && best.prev != null ? SEO.r1(best.prev) : null;
       const mov = cur != null && prev != null ? SEO.r1(prev - cur) : null;
-      out.push({ brand: 'G2G', service: t.category, product: t.product, tier: t.tier, landing_url: t.landing_page, focus_keyword: best ? best.k : '', ranked_url: best ? best.url : '', rank_source: best ? best.src : '',
+      out.push({ brand: 'G2G', segment: segOf('G2G', t.category), service: t.category, product: t.product, tier: t.tier, landing_url: t.landing_page, focus_keyword: best ? best.k : '', ranked_url: best ? best.url : '', rank_source: best ? best.src : '',
         us_rank: cur, prev_us_rank: prev, movement: mov, group: cur == null ? 'Not Ranked' : prev == null ? 'New Rankings' : mov >= 0.5 ? 'Improving' : mov <= -0.5 ? 'Declining' : 'Stable' });
     }
-    if (!wkLive()) for (const x of weekly_focus_products.filter((r) => r.brand !== 'G2G')) {
+    // OffGamers: synced from its "OG_Final Tier List" tab (top US query per product page, GSC position); sample rows until OffGamers syncs.
+    const st = typeof window !== 'undefined' && window.__syncStatus && window.__syncStatus.sources && window.__syncStatus.sources.snapshot;
+    const ogSynced = !!(st && /OffGamers/.test(st.brands || ''));
+    if (!wkLive() || ogSynced) for (const x of weekly_focus_products.filter((r) => r.brand !== 'G2G')) {
       const cur = num(x.us_rank), prev = num(x.prev_us_rank); const mov = cur != null && prev != null ? SEO.r1(prev - cur) : null;
-      out.push({ brand: x.brand, service: x.service, product: x.product, tier: '', landing_url: String(x.landing_url || '').replace(/^(https?:\/\/)?[^/]+/, ''), focus_keyword: x.focus_keyword, ranked_url: '', rank_source: '', us_rank: cur, prev_us_rank: prev, movement: mov,
+      out.push({ brand: x.brand, segment: x.segment || segOf(x.brand, x.service), service: x.service, product: x.product, tier: x.tier || '', landing_url: String(x.landing_url || '').replace(/^(https?:\/\/)?[^/]+(?=\/)/, ''), focus_keyword: x.focus_keyword, ranked_url: x.ranked_url || '', rank_source: ogSynced ? 'GSC' : '', us_rank: cur, prev_us_rank: prev, movement: mov,
         group: cur == null ? 'Not Ranked' : prev == null ? 'New Rankings' : mov >= 0.5 ? 'Improving' : mov <= -0.5 ? 'Declining' : 'Stable' });
     }
     return out;
