@@ -13,6 +13,7 @@ const TIER = require('./tierlist');
 const PEEC = require('./peec');
 const EVENTS = require('./events');
 const PAID = require('./paidlinks');
+const SNAP = require('./snapshot');
 // Sources whose dates set the dashboard's date range. DataForSEO only starts building history with its first run.
 const RANGE_SOURCES = ['gsc', 'ga4'];
 
@@ -71,6 +72,12 @@ function buildSiteDaily() {
     const t0 = Date.now();
     try { L.log('— DATAFORSEO (collect) —'); const r = await DFS.collect(); status.sources.dataforseo = { status: 'ok', synced_at: new Date().toISOString(), start: r.start, end: r.end, seconds: Math.round((Date.now() - t0) / 1000) }; ok++; }
     catch (e) { failed++; console.error('[dataforseo] FAILED: ' + e.message); status.sources.dataforseo = { ...(status.sources.dataforseo || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
+  }
+  // Weekly Snapshot: G2G (and OffGamers when set) organic clicks and revenue per market, and AI assistant traffic.
+  if (SNAP.configured() && (!only.length || only.includes('snapshot'))) {
+    const t0 = Date.now();
+    try { L.log('— WEEKLY SNAPSHOT —'); const r = await SNAP.run(); status.sources.snapshot = { status: r.warning ? 'partial' : 'ok', synced_at: new Date().toISOString(), ...r, seconds: Math.round((Date.now() - t0) / 1000) }; ok++; }
+    catch (e) { failed++; console.error('[snapshot] FAILED (keeping the last copy): ' + e.message); status.sources.snapshot = { ...(status.sources.snapshot || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
   }
   // Off-page: the team's paid placement sheet → Backlink monitoring.
   if (PAID.configured() && (!only.length || only.includes('paidlinks'))) {

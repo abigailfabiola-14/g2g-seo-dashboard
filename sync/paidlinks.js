@@ -75,8 +75,18 @@ function parse(values) {
 }
 
 async function run() {
+  if (/\/d\/e\//.test(raw())) throw new Error('PAID_BACKLINK_SHEET_ID is a "Publish to web" link (…/d/e/2PACX…). Use the link from the address bar while the sheet is open (…/spreadsheets/d/<ID>/edit).');
   const id = sheetId();
-  const meta = await getJSON('https://sheets.googleapis.com/v4/spreadsheets/' + id + '?fields=sheets.properties(sheetId,title)', SCOPE);
+  let who = 'the signed-in Google account'; try { const l = require('./google').savedLogin(); if (l && l.email) who = l.email; } catch (e) { /* service account */ }
+  let meta;
+  try { meta = await getJSON('https://sheets.googleapis.com/v4/spreadsheets/' + id + '?fields=sheets.properties(sheetId,title)', SCOPE); }
+  catch (e) {
+    const m = String(e.message || e); const shown = id.length > 16 ? id.slice(0, 8) + '…' + id.slice(-6) : id;
+    if (/404|not found/i.test(m)) throw new Error('Sheet ' + shown + ' not found for ' + who + '. Check PAID_BACKLINK_SHEET_ID is the address-bar link of a Google Sheet (docs.google.com/spreadsheets/d/<ID>/edit), and that ' + who + ' can open it.');
+    if (/not supported for this document|FAILED_PRECONDITION|400/i.test(m)) throw new Error('Sheet ' + shown + ' is an Excel (.xlsx) file in Drive, which the Sheets API cannot read. Open it, use File › Save as Google Sheets, and set PAID_BACKLINK_SHEET_ID to the new link.');
+    if (/403|permission/i.test(m)) throw new Error(who + ' has no access to sheet ' + shown + '. Share the sheet with ' + who + ' (Viewer is enough).');
+    throw e;
+  }
   const tabs = (meta.sheets || []).map((s) => s.properties);
   const want = L.env('PAID_BACKLINK_TAB', '').trim(); const gid = gidFromUrl();
   const tab = (want && tabs.find((t) => t.title.toLowerCase() === want.toLowerCase())) || (gid != null && tabs.find((t) => t.sheetId === gid)) || tabs[0];

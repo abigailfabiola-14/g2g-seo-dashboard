@@ -147,13 +147,84 @@ function serveStatic(req, res, url) {
   });
 }
 
+// ---------- Weekly Snapshot: published report pages + Refresh data
+// "Create Report Page" stores a frozen HTML copy of the Weekly Snapshot at /reports/<slug>, open to anyone with the link.
+const REPORTS_DIR = path.join(STORAGE_DIR, 'reports');
+const REPORTS_INDEX = path.join(REPORTS_DIR, 'index.json');
+const SLUG = /^[a-z0-9][a-z0-9-]{0,60}$/;
+const readReports = () => { try { return JSON.parse(fs.readFileSync(REPORTS_INDEX, 'utf8')); } catch (e) { return []; } };
+const REPORT_CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+// The page is built by the dashboard; scripts, event handlers and javascript: links are removed anyway before it is published.
+const sanitize = (html) => String(html)
+  .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '').replace(/<script\b[^>]*>/gi, '')
+  .replace(/<(iframe|object|embed|form|base|meta\s+http-equiv)\b[\s\S]*?>/gi, '')
+  .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+  .replace(/(href|src|xlink:href)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"');
+function servePublicReport(req, res, slug) {
+  if (!SLUG.test(slug)) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
+  const file = path.join(REPORTS_DIR, slug + '.html');
+  fs.readFile(file, (err, buf) => {
+    if (err) return send(res, 404, 'Report not found', { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Security-Policy': REPORT_CSP, 'X-Frame-Options': 'DENY', 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow' });
+    res.end(buf);
+  });
+}
+async function handleReports(req, res, url) {
+  if (req.method === 'GET') return json(res, 200, { reports: readReports() });
+  if (READ_ONLY) return json(res, 403, { error: 'read only' });
+  if (req.method === 'DELETE') {
+    const slug = url.searchParams.get('slug') || '';
+    if (!SLUG.test(slug)) return json(res, 400, { error: 'bad slug' });
+    fs.rmSync(path.join(REPORTS_DIR, slug + '.html'), { force: true });
+    fs.writeFileSync(REPORTS_INDEX, JSON.stringify(readReports().filter((r) => r.slug !== slug), null, 1));
+    return json(res, 200, { ok: true });
+  }
+  if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
+  let body;
+  try { body = JSON.parse(await readBody(req, 6 * 1024 * 1024)); } catch (e) { return json(res, 400, { error: 'bad body' }); }
+  const slug = String(body.slug || '').toLowerCase();
+  if (!SLUG.test(slug) || typeof body.html !== 'string' || body.html.length < 100) return json(res, 400, { error: 'bad request' });
+  fs.mkdirSync(REPORTS_DIR, { recursive: true });
+  const tmp = path.join(REPORTS_DIR, slug + '.html.tmp');
+  fs.writeFileSync(tmp, sanitize(body.html)); fs.renameSync(tmp, path.join(REPORTS_DIR, slug + '.html'));
+  const entry = { slug, title: String(body.title || slug).slice(0, 200), week: String(body.week || '').slice(0, 100), published_at: new Date().toISOString() };
+  fs.writeFileSync(REPORTS_INDEX, JSON.stringify([entry].concat(readReports().filter((r) => r.slug !== slug)), null, 1));
+  return json(res, 200, { ok: true, url: '/reports/' + slug, report: entry });
+}
+// "Refresh data" re-runs the Weekly Snapshot part of the sync (one run at a time).
+let refreshing = null;
+function handleRefresh(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
+  if (READ_ONLY) return json(res, 403, { error: 'read only' });
+  if (!require('./sync/snapshot').configured()) return json(res, 400, { error: 'The Weekly Snapshot sync is not set up: add GSC_SITE_URL and GA4_PROPERTY_ID in Coolify.' });
+  if (!refreshing) {
+    refreshing = new Promise((done) => {
+      const child = require('child_process').spawn(process.execPath, [path.join(__dirname, 'sync', 'run-all.js'), 'snapshot'], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+      let out = ''; const keep = (c) => { out = (out + c).slice(-4000); };
+      child.stdout.on('data', keep); child.stderr.on('data', keep);
+      const timer = setTimeout(() => child.kill('SIGTERM'), 180000);
+      child.on('close', (code) => { clearTimeout(timer); done({ code, out }); });
+    }).finally(() => { setTimeout(() => { refreshing = null; }, 0); });
+  }
+  refreshing.then(({ code, out }) => {
+    let st = null; try { st = JSON.parse(fs.readFileSync(path.join(SYNCED_DIR, '_sync.json'), 'utf8')).sources.snapshot; } catch (e) { /* no status */ }
+    json(res, code === 0 ? 200 : 500, { ok: code === 0, snapshot: st, log: code === 0 ? undefined : out.split('\n').filter(Boolean).slice(-3).join('\n') });
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/healthz') return send(res, 200, 'ok', { 'Content-Type': 'text/plain' });
+  // Published Weekly Snapshot pages (and the fonts they use) open without signing in.
+  const rep = url.pathname.match(/^\/reports\/([^/]+)\/?$/);
+  if (rep && (req.method === 'GET' || req.method === 'HEAD')) return servePublicReport(req, res, decodeURIComponent(rep[1]).toLowerCase());
+  if (url.pathname.startsWith('/fonts/') && (req.method === 'GET' || req.method === 'HEAD')) return serveStatic(req, res, url);
   if (!authorized(req)) return send(res, 401, 'Authentication required', { 'WWW-Authenticate': 'Basic realm="G2G SEO Dashboard", charset="UTF-8"', 'Content-Type': 'text/plain' });
   try {
     if (url.pathname === '/setup/google' || url.pathname.startsWith('/setup/google/')) return await setup.handle(req, res, url);
     if (url.pathname === '/api/store') return await handleStore(req, res, url);
+    if (url.pathname === '/api/reports') return await handleReports(req, res, url);
+    if (url.pathname === '/api/refresh') return handleRefresh(req, res);
     return serveStatic(req, res, url);
   } catch (e) {
     console.error(e); return json(res, 500, { error: 'server error' });

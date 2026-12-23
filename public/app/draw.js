@@ -890,43 +890,134 @@ document.querySelectorAll('#form-action').forEach((f) => f.addEventListener('sub
 }));
 
 // ================= 10. Weekly snapshot
-dash.draw('wk-trend', (host) => {
-  const d = dash.data('weekly_brand_market'); if (failed(host, d)) return;
-  host.replaceChildren();
-  const [brand, market] = host.dataset.bm.split('|');
-  const rows = d.data.filter((r) => r.brand === brand && r.market === market).sort((a, b) => (a.week_start < b.week_start ? -1 : 1)).slice(-13).map((r) => ({ w: r.week_start, we: r.week_end, c: +r.organic_clicks, r: +r.organic_revenue }));
-  if (!rows.length) return empty(host, 'No weeks for this brand and market.');
-  const W = Math.max(240, host.clientWidth), H = 200, m = { t: 10, r: 40, b: 26, l: 36 };
-  const yc = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.c) * 1.1]).nice(4);
-  const yr = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.r) * 1.1]).nice(4);
-  const svg = d3.select(host).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', brand + ' ' + market + ' weekly organic clicks and revenue, last 13 weeks');
+S.wkMarket = 'all'; S.wkOpen = new Set(); S.wkReports = null;
+const wkMarkets = () => { const d = dash.data('weekly_brand_market'); return d.status === 'ok' ? [...new Set(d.data.map((r) => r.market))] : []; };
+const wkShow = (m) => { if (S.wkMarket === 'all') return true; const ms = wkMarkets(); return S.wkMarket === 'main' ? m === ms[0] : m !== ms[0]; };
+const wkSynced = () => { const s = window.__syncStatus && window.__syncStatus.sources && window.__syncStatus.sources.snapshot; return s && (s.synced_at || s.failed_at) ? s : null; };
+// ISO week number of the week's Thursday start.
+const isoWeek = (iso) => { const d = new Date(iso + 'T00:00:00Z'); const day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day + 3); const y = new Date(Date.UTC(d.getUTCFullYear(), 0, 4)); return 1 + Math.round(((d - y) / 864e5 - 3 + ((y.getUTCDay() + 6) % 7)) / 7); };
+const wkLabel = (r) => 'Week ' + isoWeek(r.week_start) + ' · ' + SEO.fmt(r.week_start, 'dshort') + '–' + SEO.fmt(r.week_end || SEO.addDays(r.week_start, 6), 'dshort');
+const wkHide = (host, on) => { const c = host.closest('.g-card'); if (c) c.classList.toggle('wk-none', !!on); };
+dash.draw('wk-head', (node) => {
+  const d = dash.data('weekly_kpis'); if (d.status !== 'ok' || !d.data.length) { node.textContent = 'Week —'; return; }
+  const s = wkSynced(); let t = wkLabel(d.data[0]) + ' (Thursday–Wednesday) vs the week before';
+  t += s && s.synced_at ? ' · synced ' + new Date(s.synced_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ' · sample data until the first sync';
+  if (s && s.status === 'error') t += ' · last refresh failed: ' + (s.error || '');
+  else if (s && s.warning) t += ' · ' + s.warning;
+  node.textContent = t;
+});
+dash.draw('wk-market', (host) => {
+  const ms = wkMarkets(); const opts = [['all', 'All markets']].concat(ms.length ? [['main', 'Main market · ' + ms[0]]] : [], ms.length > 1 ? [['secondary', 'Secondary market · ' + ms.slice(1).join(', ')]] : []);
+  host.replaceChildren(...opts.map(([k, label]) => { const b = el('button', 'g-btn' + (S.wkMarket === k ? ' g-on' : ''), label); b.type = 'button'; b.setAttribute('aria-pressed', S.wkMarket === k ? 'true' : 'false');
+    b.addEventListener('click', () => { S.wkMarket = k; ['wk-market', 'wk-kpis', 'wk-trends'].forEach((n) => dash.draw(n)); }); return b; }));
+});
+dash.draw('wk-kpis', (host) => {
+  const d = dash.data('weekly_kpis'); if (failed(host, d)) return;
+  const rows = d.data.filter((r) => wkShow(r.market) && (r.clicks != null || r.revenue != null));
+  if (!rows.length) return empty(host, 'No weekly numbers yet.');
+  host.replaceChildren(...rows.map((r) => {
+    const card = el('div', 'g-card wk-kpi'); card.append(el('span', 'g-kpi-l', r.brand + '-' + r.market));
+    const chg = (v) => { const s = el('span', 'g-chg ' + SEO.tone(v, 'up'), v == null ? '—' : SEO.fmt(v, 'pct') + ' WoW'); return s; };
+    const a = el('div'); a.append(el('div', 'g-kpi-v', r.clicks == null ? '—' : SEO.short(r.clicks)), chg(r.clicks_wow_pct)); a.title = 'GSC organic clicks, ' + r.market;
+    const b = el('div'); b.append(el('div', 'wk-rev', r.revenue == null ? '—' : SEO.fmt(r.revenue, 'usdshort')), chg(r.revenue_wow_pct)); b.title = 'GA4 organic revenue, ' + r.market;
+    card.append(a, b); return card;
+  }));
+});
+function wkChart(host, rows, bar, line, label) {
+  const W = Math.max(240, host.clientWidth), H = 210, m = { t: 10, r: 40, b: 26, l: 36 };
+  const yc = d3.scaleLinear().domain([0, (d3.max(rows, (r) => r.c) || 1) * 1.1]).nice(4);
+  const yr = d3.scaleLinear().domain([0, (d3.max(rows, (r) => r.r) || 1) * 1.1]).nice(4);
+  const svg = d3.select(host).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', label + ' weekly organic clicks and revenue, last 13 weeks');
   m.l = measureTicks(svg, yc.ticks(4).map((t) => SEO.short(t))) + 8; m.r = measureTicks(svg, yr.ticks(4).map((t) => '$' + SEO.short(t))) + 8;
   yc.range([H - m.b, m.t]); yr.range([H - m.b, m.t]);
   const x = d3.scaleBand().domain(rows.map((r) => r.w)).range([m.l, W - m.r]).padding(0.25);
   for (const t of yc.ticks(4)) { svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', yc(t)).attr('y2', yc(t)).style('stroke', 'var(--cds-chart-grid)'); svg.append('text').attr('x', m.l - 6).attr('y', yc(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text(SEO.short(t)); }
   for (const t of yr.ticks(4)) svg.append('text').attr('x', W - m.r + 6).attr('y', yr(t)).attr('dy', '0.32em').text('$' + SEO.short(t));
-  rows.forEach((r) => svg.append('rect').attr('x', x(r.w)).attr('width', x.bandwidth()).attr('y', yc(r.c)).attr('height', yc(0) - yc(r.c)).attr('rx', 2).style('fill', dash.colors[0]));
-  svg.append('path').attr('d', d3.line()(rows.map((r) => [x(r.w) + x.bandwidth() / 2, yr(r.r)]))).style('fill', 'none').style('stroke', dash.colors[1]).style('stroke-width', 2);
-  rows.forEach((r) => svg.append('circle').attr('cx', x(r.w) + x.bandwidth() / 2).attr('cy', yr(r.r)).attr('r', 2.5).style('fill', dash.colors[1]));
+  rows.forEach((r) => { if (r.c != null) svg.append('rect').attr('x', x(r.w)).attr('width', x.bandwidth()).attr('y', yc(r.c)).attr('height', yc(0) - yc(r.c)).attr('rx', 2).style('fill', bar); });
+  const pts = rows.filter((r) => r.r != null);
+  if (pts.length) {
+    svg.append('path').attr('d', d3.line()(pts.map((r) => [x(r.w) + x.bandwidth() / 2, yr(r.r)]))).style('fill', 'none').style('stroke', line).style('stroke-width', 2);
+    pts.forEach((r) => svg.append('circle').attr('cx', x(r.w) + x.bandwidth() / 2).attr('cy', yr(r.r)).attr('r', 2.5).style('fill', line));
+  }
   const step = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((W - m.l - m.r) / 70))));
   rows.forEach((r, i) => { if (i % step === 0) svg.append('text').attr('x', x(r.w) + x.bandwidth() / 2).attr('y', H - m.b + 16).attr('text-anchor', i === 0 ? 'start' : 'middle').text(SEO.fmt(r.w, 'dshort')); });
   const tip = tipBox(host);
   rows.forEach((r) => svg.append('rect').attr('x', x(r.w) - (x.step() - x.bandwidth()) / 2).attr('width', x.step()).attr('y', m.t).attr('height', H - m.t - m.b).style('fill', 'transparent')
-    .on('pointermove', () => { tipLines(tip, [[SEO.fmt(r.w, 'dshort') + ' – ' + SEO.fmt(r.we, 'date'), ''], ['Clicks', d3.format(',')(r.c)], ['Revenue', SEO.fmt(r.r, 'usd')]]); tip.hidden = false; placeTip(tip, host, x(r.w) + x.bandwidth(), m.t); })
+    .on('pointermove', () => { tipLines(tip, [[SEO.fmt(r.w, 'dshort') + ' – ' + SEO.fmt(r.we, 'date'), ''], ['Clicks', r.c == null ? '—' : d3.format(',')(r.c)], ['Revenue', r.r == null ? '—' : SEO.fmt(r.r, 'usd')]]); tip.hidden = false; placeTip(tip, host, x(r.w) + x.bandwidth(), m.t); })
     .on('pointerleave', () => { tip.hidden = true; }));
+}
+const WK_BAR = ['#5FA8E8', '#B89AE6', '#D8935A', '#F2545B', '#4FC1B0', '#D8B45A'];
+dash.draw('wk-trends', (host) => {
+  const d = dash.data('weekly_brand_market'); if (failed(host, d)) return;
+  const k = dash.data('weekly_kpis'); const combos = k.status === 'ok' ? k.data.filter((r) => r.clicks != null || r.revenue != null) : [];
+  host.replaceChildren(); const todo = [];
+  combos.forEach((cb, i) => {
+    if (!wkShow(cb.market)) return;
+    const card = el('div', 'g-card'); card.append(el('span', 'g-kpi-l', cb.brand + '-' + cb.market));
+    const lg = el('div', 'g-legend'); lg.style.margin = '4px 0';
+    const s1 = el('span'); const i1 = el('i', 'g-sw-dot'); i1.style.background = WK_BAR[i % WK_BAR.length]; s1.append(i1, document.createTextNode('Organic clicks'));
+    const s2 = el('span'); const i2 = el('i', 'g-sw'); i2.style.borderColor = '#4CAF78'; s2.append(i2, document.createTextNode('Organic revenue ($)')); lg.append(s1, s2);
+    const ch = el('div', 'g-chart-sm'); card.append(lg, ch); host.append(card); todo.push([ch, cb, i]);
+  });
+  // Charts are drawn once every card is in the grid, so each one measures its own column.
+  todo.forEach(([ch, cb, i]) => {
+    const rows = d.data.filter((r) => r.brand === cb.brand && r.market === cb.market).sort((a, b) => (a.week_start < b.week_start ? -1 : 1)).slice(-13)
+      .map((r) => ({ w: r.week_start, we: r.week_end, c: r.organic_clicks === '' || r.organic_clicks == null ? null : +r.organic_clicks, r: r.organic_revenue === '' || r.organic_revenue == null ? null : +r.organic_revenue }));
+    wkChart(ch, rows, WK_BAR[i % WK_BAR.length], '#4CAF78', cb.brand + ' ' + cb.market);
+  });
+  if (!host.children.length) empty(host, 'No weeks for this market.');
 });
-dash.draw('wk-focus', (tb) => {
-  const d = dash.data('weekly_focus'); if (statusMsg(tb, d, 5)) return;
-  const rows = d.data.filter((r) => r.brand === tb.dataset.brand).sort((a, b) => a.service.localeCompare(b.service) || (a.us_rank ?? 999) - (b.us_rank ?? 999));
-  let last = null;
-  fillTable(tb, rows, [{ f: 'service', render: (r, td) => { td.textContent = r.service; if (r.service === last) td.style.color = 'transparent'; last = r.service; } }, { f: 'product' }, { f: 'focus_keyword' },
-    { f: 'us_rank', n: 1, render: (r, td) => { td.textContent = r.us_rank == null ? 'Not ranked' : SEO.fmt(r.us_rank, 'pos'); } },
-    { f: 'movement', n: 1, render: (r, td) => { td.textContent = r.movement == null ? (r.group === 'New Rankings' ? 'New' : '—') : SEO.fmt(r.movement, 'mov'); td.className = 'n ' + SEO.tone(r.movement, 'up'); } }]);
+dash.draw('wk-focus-note', (node) => {
+  const d = dash.data('weekly_focus'); const rows = d.status === 'ok' ? d.data.filter((r) => r.brand === node.dataset.brand) : [];
+  if (node.dataset.brand === 'G2G') node.textContent = rows.length + ' products from the Final Tier List, grouped by service. Most competitive keyword = the product’s Main Keyword with the best US rank this week (DataForSEO; GSC average position where DataForSEO has no check). WoW: positive = improved.';
+  else node.textContent = rows.length ? rows.length + ' products (sample list until OffGamers focus products are connected).' : '';
 });
-dash.draw('wk-ai', (tb) => {
-  const d = dash.data('weekly_ai'); if (statusMsg(tb, d, 5)) return;
-  fillTable(tb, d.data.filter((r) => r.brand === tb.dataset.brand), [{ f: 'source' }, { f: 'users', fmt: 'num', n: 1 }, chgCell('users_wow_pct', 'up'), { f: 'revenue', fmt: 'usd', n: 1 }, chgCell('revenue_wow_pct', 'up')]);
+dash.draw('wk-focus', (host) => {
+  const d = dash.data('weekly_focus'); if (failed(host, d)) return;
+  const brand = host.dataset.brand; const rows = d.data.filter((r) => r.brand === brand);
+  wkHide(host, !rows.length); if (!rows.length) { host.replaceChildren(); return; }
+  host.replaceChildren();
+  const tierN = (t) => { const n = parseInt(String(t || '').replace(/\D/g, ''), 10); return isNaN(n) ? 99 : n; };
+  for (const [svc, list] of d3.group(rows, (r) => r.service || 'Other')) {
+    const sorted = list.slice().sort((a, b) => (a.us_rank ?? 999) - (b.us_rank ?? 999) || tierN(a.tier) - tierN(b.tier));
+    const key = brand + '|' + svc; const open = S.wkOpen.has(key); const shown = open ? sorted : sorted.slice(0, 5);
+    const sec = el('div', 'wk-svc'); const h = el('div', 'wk-svc-h'); h.append(el('span', null, svc));
+    const right = el('span'); right.append(el('span', 'g-muted', shown.length + ' of ' + sorted.length + ' shown'));
+    if (sorted.length > 5) { const b = el('button', 'g-link wk-controls', open ? ' · Show top 5' : ' · Show all'); b.type = 'button'; b.addEventListener('click', () => { if (open) S.wkOpen.delete(key); else S.wkOpen.add(key); dash.draw('wk-focus'); }); right.append(b); }
+    h.append(right); sec.append(h);
+    const tw = el('div', 'g-tw'); const t = el('table', 'g-t'); const th = el('thead'); const tr = el('tr');
+    [['Product', ''], ['Most competitive keyword', ''], ['US rank', 'n'], ['WoW', 'n']].forEach(([x, c]) => tr.append(el('th', c, x))); th.append(tr);
+    const tb = el('tbody');
+    for (const r of shown) {
+      const row = el('tr');
+      const p = el('td'); p.append(document.createTextNode(r.product)); p.append(el('span', 'wk-sub', r.landing_url || '—'));
+      const k = el('td'); k.append(document.createTextNode(r.focus_keyword || '—')); k.append(el('span', 'wk-sub', r.ranked_url || '—'));
+      const rk = el('td', 'n'); rk.textContent = r.us_rank == null ? '—' : '#' + SEO.fmt(r.us_rank, 'pos');
+      if (r.us_rank != null) rk.classList.add(r.us_rank <= 3 ? 'g-good' : r.us_rank <= 10 ? 'g-warnc' : 'g-bad');
+      if (r.rank_source === 'GSC') { const s = el('span', 'wk-src', 'GSC'); s.title = 'GSC average position: DataForSEO has no check for this keyword this week'; rk.append(s); }
+      const mv = el('td', 'n ' + SEO.tone(r.movement, 'up')); mv.textContent = r.movement == null ? '—' : r.movement === 0 ? 'flat' : (r.movement > 0 ? '▲' : '▼') + Math.abs(r.movement).toFixed(1);
+      row.append(p, k, rk, mv); tb.append(row);
+    }
+    t.append(th, tb); tw.append(t); sec.append(tw); host.append(sec);
+  }
 });
+dash.draw('wk-ai', (host) => {
+  const d = dash.data('weekly_ai'); if (failed(host, d)) return;
+  const brands = [...new Set(d.data.map((r) => r.brand))];
+  if (!brands.length) return empty(host, 'No AI assistant traffic in the latest two weeks.');
+  host.replaceChildren(...brands.map((b) => {
+    const rows = d.data.filter((r) => r.brand === b && (r.users || r.revenue || r.prev_users));
+    const u = d3.sum(rows, (r) => r.users), pu = d3.sum(rows, (r) => r.prev_users), rv = d3.sum(rows, (r) => r.revenue), prv = d3.sum(rows, (r) => r.prev_revenue);
+    const card = el('div', 'wk-ai-card'); const h = el('div', 'wk-svc-h'); h.append(el('span', null, b), el('span', 'g-muted', rows.filter((r) => r.users).length + ' sources')); card.append(h);
+    const kp = el('div', 'wk-ai-kpis');
+    const box = (label, v, pct, fmt) => { const x = el('div'); x.append(el('span', 'g-kpi-l', label)); const line = el('div'); line.append(el('b', null, SEO.fmt(v, fmt) + ' ')); line.append(el('span', 'g-chg ' + SEO.tone(pct, 'up'), pct == null ? '' : SEO.fmt(pct, 'pct'))); x.append(line); return x; };
+    kp.append(box('AI users', u, SEO.pct(u, pu), 'short'), box('AI revenue', rv, SEO.pct(rv, prv), 'usdshort')); card.append(kp);
+    const t = el('table', 'g-t'); const th = el('thead'); const tr = el('tr'); [['Source', ''], ['Users', 'n'], ['WoW', 'n'], ['Revenue', 'n']].forEach(([x, c]) => tr.append(el('th', c, x))); th.append(tr);
+    const tb = el('tbody'); for (const r of rows) { const row = el('tr'); row.append(el('td', null, r.source), el('td', 'n', SEO.fmt(r.users, 'num')), el('td', 'n ' + SEO.tone(r.users_wow_pct, 'up'), r.users_wow_pct == null ? '—' : SEO.fmt(r.users_wow_pct, 'pct')), el('td', 'n', SEO.fmt(r.revenue, 'usd'))); tb.append(row); }
+    t.append(th, tb); card.append(t); return card;
+  }));
+});
+
 // ================= 6b. AI brand ranking & prompts
 S.bmMetric = 'visibility_pct';
 const BM = { visibility_pct: { fmt: 'p1', better: 'high' }, sentiment: { fmt: 'num', better: 'high' }, avg_position: { fmt: 'pos', better: 'low' }, share_of_voice_pct: { fmt: 'p1', better: 'high' } };
@@ -1119,13 +1210,81 @@ dash.draw('te-audit', (tb) => {
     { f: 'urls', fmt: 'num', n: 1 }, { f: 'pct_of_total', n: 1, render: (r, td) => { td.textContent = r.pct_of_total.toFixed(2) + '%'; } }, chgCell('change', 'down', 'signed')]);
 });
 
-// ================= 10b. Weekly Snapshot PDF (standalone site only: the browser's print dialog, saved as PDF)
-document.querySelectorAll('#wk-pdf').forEach((b) => {
+// ================= 10b. Weekly Snapshot: Download PDF, Create Report Page, Refresh data (standalone site only)
+function wkMsg(text, ok) { document.querySelectorAll('#wk-msg').forEach((m) => { m.hidden = !text; m.replaceChildren(); if (!text) return; if (typeof text === 'string') m.textContent = text; else m.append(text); m.classList.toggle('g-msg-ok', !!ok); }); }
+async function wkLoadReports() {
+  try { const r = await fetch('api/reports', { cache: 'no-store' }); S.wkReports = r.ok ? (await r.json()).reports : []; } catch (e) { S.wkReports = []; }
+  document.querySelectorAll('#wk-published').forEach((x) => { x.hidden = !S.wkReports.length; });
+  dash.draw('wk-published'); dash.draw('wk-pub-count');
+}
+dash.draw('wk-pub-count', (n) => { n.textContent = S.wkReports && S.wkReports.length ? '· ' + S.wkReports.length + (S.wkReports.length === 1 ? ' report' : ' reports') : ''; });
+dash.draw('wk-published', (host) => {
+  const list = S.wkReports || []; host.replaceChildren();
+  for (const r of list) {
+    const row = el('div', 'wk-pub'); const l = el('div'); l.append(el('b', null, r.title)); l.append(el('small', null, '/reports/' + r.slug + ' · published ' + new Date(r.published_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })));
+    const act = el('div', 'g-btn-row'); const a = el('a', 'g-btn', 'Open'); a.href = 'reports/' + r.slug; a.target = '_blank'; a.rel = 'noopener';
+    const del = el('button', 'g-btn', 'Delete'); del.type = 'button'; let armed = false;
+    del.addEventListener('click', async () => {
+      if (!armed) { armed = true; del.textContent = 'Click again to delete'; setTimeout(() => { armed = false; del.textContent = 'Delete'; }, 4000); return; }
+      const res = await fetch('api/reports?slug=' + encodeURIComponent(r.slug), { method: 'DELETE' }).catch(() => null);
+      if (!res || !res.ok) wkMsg('That report wasn’t deleted. Only editors of this dashboard can delete reports.'); else wkLoadReports();
+    });
+    act.append(a, del); row.append(l, act); host.append(row);
+  }
+});
+// A frozen, self-contained copy of the snapshot: the page's styles, the cards as they are drawn (charts are SVG), no scripts.
+function wkReportHTML(title) {
+  const sec = document.getElementById('weekly').cloneNode(true);
+  sec.hidden = false; sec.removeAttribute('role');
+  sec.querySelectorAll('.wk-controls, .wk-none, .g-tip, [hidden]').forEach((x) => x.remove());
+  sec.querySelectorAll('rect').forEach((r) => { if (r.style.fill === 'transparent') r.remove(); });
+  // Charts scale with the reader's screen instead of keeping the publisher's pixel width.
+  sec.querySelectorAll('svg[width][height]').forEach((s) => { s.setAttribute('viewBox', '0 0 ' + s.getAttribute('width') + ' ' + s.getAttribute('height')); s.setAttribute('width', '100%'); s.removeAttribute('height'); s.style.height = 'auto'; });
+  const h2 = sec.querySelector('.g-h2'); if (h2) h2.textContent = 'G2G Weekly SEO Snapshot';
+  const k = dash.data('weekly_kpis'); const head = sec.querySelector('[data-draw="wk-head"]');
+  if (head && k.status === 'ok' && k.data.length) head.textContent = wkLabel(k.data[0]) + ' (Thursday–Wednesday) vs the week before';
+  sec.querySelectorAll('[data-draw],[data-source],[data-brand],[data-embeddable]').forEach((x) => { ['data-draw', 'data-source', 'data-brand', 'data-embeddable', 'data-where', 'data-field'].forEach((a) => x.removeAttribute(a)); });
+  const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n').replace(/url\((['"]?)fonts\//g, 'url($1/fonts/');
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const stamp = '<p class="g-purpose" style="margin-top:24px">Published ' + esc(new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })) + ' from the G2G SEO dashboard. Numbers are frozen at publish time.</p>';
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' + esc(title) + '</title><style>' + css + '</style></head>'
+    + '<body class="' + esc(document.body.className) + '"><div id="dash-root" class="' + esc((document.getElementById('dash-root') || {}).className || '') + '"><div class="g-wrap g-report">' + sec.outerHTML + stamp + '</div></div></body></html>';
+}
+(function () {
   if (!window.__standalone) return;
-  b.hidden = false;
-  b.addEventListener('click', () => {
+  document.querySelectorAll('#wk-pdf, #wk-create, #wk-refresh').forEach((b) => { b.hidden = false; });
+  wkLoadReports();
+  document.querySelectorAll('#wk-pdf').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('.g-wrap').forEach((w) => w.classList.add('g-print-weekly'));
     const old = document.title; document.title = 'G2G Weekly SEO Snapshot';
     setTimeout(() => { window.print(); document.title = old; }, 150);
-  });
-});
+  }));
+  document.querySelectorAll('#wk-create').forEach((b) => b.addEventListener('click', async () => {
+    const k = dash.data('weekly_kpis'); if (k.status !== 'ok' || !k.data.length) return wkMsg('There is no week to publish yet.');
+    const r0 = k.data[0]; const label = wkLabel(r0);
+    const month = new Date(r0.week_start + 'T00:00:00Z').toLocaleString('en', { month: 'long', timeZone: 'UTC' }).toLowerCase();
+    const slug = isoWeek(r0.week_start) + '-' + month + '-' + r0.week_start.slice(0, 4);
+    // Publish what everyone should see: all markets and the top 5 per service.
+    const keep = { m: S.wkMarket, open: new Set(S.wkOpen) }; S.wkMarket = 'all'; S.wkOpen.clear();
+    ['wk-market', 'wk-kpis', 'wk-trends', 'wk-focus'].forEach((n) => dash.draw(n));
+    await new Promise((r) => setTimeout(r, 300));
+    const html = wkReportHTML('G2G Weekly SEO Snapshot · ' + label);
+    S.wkMarket = keep.m; S.wkOpen = keep.open; ['wk-market', 'wk-kpis', 'wk-trends', 'wk-focus'].forEach((n) => dash.draw(n));
+    b.disabled = true; b.textContent = 'Publishing…';
+    try {
+      const res = await fetch('api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, title: label, week: r0.week_start, html }) });
+      if (!res.ok) throw new Error(res.status === 403 ? 'read only' : 'HTTP ' + res.status);
+      const j = await res.json(); const a = el('a', null, location.origin + '/reports/' + slug); a.href = j.url; a.target = '_blank'; a.rel = 'noopener';
+      const p = el('span'); p.append(document.createTextNode('Report page published (anyone with the link can open it): '), a); wkMsg(p, true); wkLoadReports();
+    } catch (e) { wkMsg(e.message === 'read only' ? 'This dashboard is read-only, so reports can’t be published.' : 'The report page wasn’t published (' + e.message + ').'); }
+    b.disabled = false; b.textContent = 'Create Report Page';
+  }));
+  document.querySelectorAll('#wk-refresh').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true; b.textContent = 'Refreshing…'; wkMsg('Downloading this week’s GSC and GA4 numbers again. This takes up to a minute.', true);
+    try {
+      const res = await fetch('api/refresh', { method: 'POST' }); const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((j.snapshot && j.snapshot.error) || j.log || j.error || 'HTTP ' + res.status);
+      location.hash = 'weekly'; location.reload();
+    } catch (e) { wkMsg('Refresh failed: ' + e.message); b.disabled = false; b.textContent = 'Refresh data'; }
+  }));
+})();

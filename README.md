@@ -149,6 +149,20 @@ What it downloads (daily, so every figure follows the selected period): brands (
 - When the selected period ends on the latest day, Peec AI data up to today is included.
 The AI referral traffic KPI is GA4 sessions whose session source matches `GA4_AI_SOURCE_REGEX` (default: chatgpt, openai, perplexity, gemini.google, copilot, claude.ai, meta.ai, grok, deepseek, mistral, you.com, phind), downloaded by the GA4 sync into `ga4_ai_referrals_daily.json`. The Performance matrix and Top rankings use Peec AI's topics and prompt tags. The Weekly Snapshot AI table still uses sample data. Run only Peec AI: `node sync/run-all.js peec`.
 
+## Weekly Snapshot (tab 10)
+
+Thursday–Wednesday weeks, the latest complete one against the week before, synced daily (and on **Refresh data**) by `sync/snapshot.js`:
+
+- **KPI cards and 13-week charts:** GSC organic clicks with a country filter and GA4 organic revenue (`GA4_ORGANIC_CHANNEL`) by `countryId`, per brand and market. Markets come from `SNAPSHOT_MARKETS` (default `US,ID`; the first is the "Main market").
+- **Brands:** G2G (`GSC_SITE_URL`, `GA4_PROPERTY_ID`) and OffGamers when `OFFGAMERS_GSC_SITE_URL` and/or `OFFGAMERS_GA4_PROPERTY_ID` are set. The signed-in Google account needs access to both OffGamers properties.
+- **Top focus products per service (G2G):** every Final Tier List product by category; most competitive keyword = its Main Keyword with the best US rank that week (DataForSEO, else GSC average position). OffGamers focus products are not connected yet.
+- **AI Source:** GA4 users and revenue from AI assistant sources (`GA4_AI_SOURCE_REGEX`), last two weeks.
+
+Buttons (standalone site only):
+- **Create Report Page** stores a frozen copy of the snapshot at `/reports/<week>-<month>-<year>`. Report pages open **without signing in** (anyone with the link), carry no scripts and are not indexed. They are listed under *Published reports*, where they can be opened or deleted. Files live in `storage/reports/`.
+- **Refresh data** re-runs only the Weekly Snapshot sync (about a minute), then reloads the page.
+- **Download PDF** prints the snapshot (choose "Save as PDF").
+
 ## Paid placement sheet (Off-page › Backlink monitoring)
 
 Set `PAID_BACKLINK_SHEET_ID` in Coolify to the sheet's ID, or paste its whole link (the tab in the link's `#gid=` is used). Optional `PAID_BACKLINK_TAB` picks a tab by name; otherwise the linked tab, else the first tab. It is read with the signed-in Google account (no new permission), daily with the other sources; run only this part with `node sync/run-all.js paidlinks`.

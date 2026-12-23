@@ -133,6 +133,30 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 .g-nocmp .g-cmpkpi,.g-nocmp [data-cmp-hide]{display:none !important}
 .g-rows{display:flex;flex-direction:column;gap:var(--cds-gap-md)}
 .g-nocmp-only{display:none}
+/* Weekly Snapshot */
+.wk-preview{font-size:11px;color:#B89AE6;border-color:#B89AE6;vertical-align:middle;margin-left:6px}
+.wk-btn-create{background:#1F6E43;border-color:#2C8A57;color:#fff}.wk-btn-create:hover{background:#25804E}
+.wk-btn-pdf{background:#4B3A8C;border-color:#6A55B8;color:#fff}.wk-btn-pdf:hover{background:#5643A0}
+.wk-bar{justify-content:space-between;align-items:center;margin:var(--cds-gap-sm) 0}
+#wk-kpis{margin-bottom:var(--cds-gap-md)}
+.wk-kpi .g-kpi-l{text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+.wk-kpi .g-kpi-v{font-size:26px}.wk-kpi .wk-rev{font-size:18px;font-weight:600;margin-top:6px;font-family:var(--font-ui)}
+.wk-kpi .g-chg{font-size:13px}
+.wk-svc{margin-top:var(--cds-gap-md)}.wk-svc-h{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:13px;color:var(--g2g-text-2);margin-bottom:4px}
+.wk-svc-h .g-link{font-size:12px;text-transform:none;letter-spacing:0;font-weight:400}
+.wk-sub{display:block;font-size:12px;color:var(--g2g-text-3);margin-top:2px;word-break:break-all}
+.wk-src{font-size:11px;color:var(--g2g-amber);margin-left:4px}
+.wk-ai-card{border:1px solid var(--g2g-border);border-radius:10px;padding:var(--cds-gap-sm) var(--cds-gap-md)}
+.wk-ai-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.wk-ai-kpis>div{background:var(--g2g-input);border:1px solid var(--g2g-border);border-radius:8px;padding:8px 10px}
+.wk-pub{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--g2g-border)}.wk-pub:first-child{border-top:0}
+.wk-pub small{display:block;color:var(--g2g-text-3)}
+.g-report .wk-controls,.g-report [hidden]{display:none!important}
+.wk-none{display:none!important}
+.g-muted{color:var(--g2g-text-3);font-weight:400}
+.g-msg-ok{color:var(--g2g-text-2)}
+.g-report{max-width:1200px;margin:0 auto;padding:24px}
+.g-report .g-chart-sm{height:auto!important;min-height:0!important}
+
 .g-nocmp .g-nocmp-only{display:block}
 .g-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .g-chip{display:inline-flex;align-items:center;gap:6px;width:100%;min-width:96px;justify-content:center;padding:6px 8px;border-radius:8px;font-size:14px;font-weight:500;font-family:var(--font-table);white-space:nowrap;background:color-mix(in srgb,currentColor 6%,transparent)}
@@ -201,7 +225,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 .g-t td .g-in,.g-t td .dash-select{font-size:var(--cds-font-size-caption);padding:3px 6px;width:100%;min-width:90px;box-sizing:border-box}
 .g-row-hl td{background:color-mix(in srgb,var(--color-warn) 9%,transparent)}
 @media print{:root{--g2g-bg:#FFFFFF;--g2g-card:#FFFFFF;--g2g-input:#FFFFFF;--g2g-border:#CFCFCF;--g2g-text:#1C1C1C;--g2g-text-2:#4A4A4A;--g2g-text-3:#6B6B6B;--g2g-green:#2E7D4F;--g2g-amber:#9A6A00;--g2g-neg:#C62828;--cds-chart-grid:#E3E3E3;--cds-surface-popover:#FFFFFF;color-scheme:light}}
-@media print{.g-tabs,.g-bar .g-btn,.g-filters,#wk-pdf{display:none}.g-sec{break-before:page}.g-wrap.g-print-weekly>*:not(header):not(#weekly){display:none!important}.g-wrap.g-print-weekly #weekly{break-before:auto}.g-card{break-inside:avoid}}
+@media print{.g-tabs,.g-bar .g-btn,.g-filters,#wk-pdf,.wk-controls{display:none!important}.g-sec{break-before:page}.g-wrap.g-print-weekly>*:not(header):not(#weekly){display:none!important}.g-wrap.g-print-weekly #weekly{break-before:auto}.g-card{break-inside:avoid}}
 </style>
 
 <div class="g-wrap" data-draw="cmp-mode">
@@ -755,55 +779,32 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 
   <!-- 10 WEEKLY SNAPSHOT -->
   <section class="g-sec" id="weekly" role="tabpanel" hidden>
-    <div class="g-card-head"><div><h2 class="g-h2">Weekly Performance Snapshot</h2><p class="g-purpose">Week <span data-draw="v" data-source="weekly_kpis" data-field="week_start" data-row="0" data-fmt="date">—</span> – <span data-draw="v" data-source="weekly_kpis" data-field="week_end" data-row="0" data-fmt="date">—</span> (Thursday–Wednesday), against the week before. Methodology follows the existing Overview SEO Weekly Snapshot.</p></div>
-      <button type="button" class="g-btn g-on" id="wk-pdf" hidden>Download PDF</button></div>
-    <div class="g-grid" id="wk-kpis">
-      <div class="g-card" id="wk-g2g-us" data-embeddable><span class="g-kpi-l">G2G US · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=G2G US" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=G2G US" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=G2G US" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=G2G US" data-good="up" data-fmt="pct">—</span></span></div>
-      <div class="g-card" id="wk-g2g-id" data-embeddable><span class="g-kpi-l">G2G ID · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=G2G ID" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=G2G ID" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=G2G ID" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=G2G ID" data-good="up" data-fmt="pct">—</span></span></div>
-      <div class="g-card" id="wk-og-us" data-embeddable><span class="g-kpi-l">OffGamers US · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=OffGamers US" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=OffGamers US" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=OffGamers US" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=OffGamers US" data-good="up" data-fmt="pct">—</span></span></div>
-      <div class="g-card" id="wk-og-id" data-embeddable><span class="g-kpi-l">OffGamers ID · organic traffic</span><span class="g-kpi-v dash-skeleton" data-draw="v" data-source="weekly_kpis" data-field="clicks" data-where="bm=OffGamers ID" data-fmt="num"></span><span class="g-kpi-s"><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="clicks_wow_pct" data-where="bm=OffGamers ID" data-good="up" data-fmt="pct">—</span><span>WoW · revenue</span><span data-draw="v" data-source="weekly_kpis" data-field="revenue" data-where="bm=OffGamers ID" data-fmt="usdshort">—</span><span class="g-chg" data-draw="chg" data-source="weekly_kpis" data-field="revenue_wow_pct" data-where="bm=OffGamers ID" data-good="up" data-fmt="pct">—</span></span></div>
+    <div class="g-card-head"><div><h2 class="g-h2">Weekly Snapshot <span class="g-pill wk-preview">Preview</span></h2>
+      <p class="g-purpose" data-draw="wk-head" data-source="weekly_kpis">Week —</p></div>
+      <div class="g-btn-row wk-controls"><button type="button" class="g-btn wk-btn-create" id="wk-create" hidden title="Publish a frozen copy of this week at its own link, open to anyone with the link">Create Report Page</button><button type="button" class="g-btn g-on" id="wk-refresh" hidden title="Download this week's GSC and GA4 numbers again">Refresh data</button></div></div>
+    <p class="g-msg wk-controls" id="wk-msg" hidden></p>
+    <details class="g-card wk-controls" id="wk-published" hidden><summary class="g-h3" style="cursor:pointer">Published reports <span class="g-muted" data-draw="wk-pub-count"></span></summary><div data-draw="wk-published"></div></details>
+    <div class="g-btn-row wk-controls wk-bar"><div class="g-btn-row" id="wk-market" role="group" aria-label="Market" data-draw="wk-market" data-source="weekly_brand_market"></div><button type="button" class="g-btn wk-btn-pdf" id="wk-pdf" hidden>Download PDF</button></div>
+    <div class="g-grid" id="wk-kpis" data-draw="wk-kpis" data-source="weekly_kpis"></div>
+    <div class="g-card" id="wk-trend" data-embeddable>
+      <h3 class="g-h3">Historical Trend · Last 13 Weeks</h3>
+      <p class="g-purpose">Weekly organic clicks (GSC, bars, left axis) and organic revenue (GA4, line, right axis), Thursday–Wednesday weeks. One chart per brand and market.</p>
+      <div class="g-grid-2" data-draw="wk-trends" data-source="weekly_brand_market"></div>
     </div>
-    <div id="wk-trend">
-      <h3 class="g-h3">Historical trend, last 13 weeks</h3>
-      <div class="g-legend" style="margin:6px 0"><span><i class="g-sw-dot" data-draw="sw0"></i>Organic clicks (bars, left axis)</span><span><i class="g-sw" data-draw="sw1"></i>Organic revenue (line, right axis)</span></div>
-      <div class="g-grid-2">
-        <div class="g-card" id="wk-trend-g2g-us" data-embeddable><span class="g-kpi-l">G2G US</span><div class="g-chart-sm" data-draw="wk-trend" data-bm="G2G|US" data-source="weekly_brand_market"></div></div>
-        <div class="g-card" id="wk-trend-g2g-id" data-embeddable><span class="g-kpi-l">G2G ID</span><div class="g-chart-sm" data-draw="wk-trend" data-bm="G2G|ID" data-source="weekly_brand_market"></div></div>
-        <div class="g-card" id="wk-trend-og-us" data-embeddable><span class="g-kpi-l">OffGamers US</span><div class="g-chart-sm" data-draw="wk-trend" data-bm="OffGamers|US" data-source="weekly_brand_market"></div></div>
-        <div class="g-card" id="wk-trend-og-id" data-embeddable><span class="g-kpi-l">OffGamers ID</span><div class="g-chart-sm" data-draw="wk-trend" data-bm="OffGamers|ID" data-source="weekly_brand_market"></div></div>
-      </div>
+    <div class="g-card" id="wk-focus-g2g" data-embeddable>
+      <h3 class="g-h3">G2G · Top Focus Products per Service</h3>
+      <p class="g-purpose" data-draw="wk-focus-note" data-brand="G2G" data-source="weekly_focus"></p>
+      <div data-draw="wk-focus" data-brand="G2G" data-source="weekly_focus"></div>
     </div>
-    <div class="g-grid-2">
-      <div class="g-card" id="wk-focus-g2g" data-embeddable>
-        <h3 class="g-h3">Top focus products per service · G2G</h3>
-        <div class="g-tw"><table class="g-t" data-source="weekly_focus" data-row-key="brand,product">
-          <thead><tr><th data-field="service">Service</th><th data-field="product">Product / Service</th><th data-field="focus_keyword">Most competitive keyword</th><th class="n" data-field="us_rank">US Rank</th><th class="n" data-field="movement">WoW</th></tr></thead>
-          <tbody data-draw="wk-focus" data-brand="G2G"></tbody>
-        </table></div>
-      </div>
-      <div class="g-card" id="wk-focus-og" data-embeddable>
-        <h3 class="g-h3">Top focus products per service · OffGamers</h3>
-        <div class="g-tw"><table class="g-t" data-source="weekly_focus" data-row-key="brand,product">
-          <thead><tr><th data-field="service">Service</th><th data-field="product">Product / Service</th><th data-field="focus_keyword">Most competitive keyword</th><th class="n" data-field="us_rank">US Rank</th><th class="n" data-field="movement">WoW</th></tr></thead>
-          <tbody data-draw="wk-focus" data-brand="OffGamers"></tbody>
-        </table></div>
-      </div>
+    <div class="g-card" id="wk-focus-og" data-embeddable>
+      <h3 class="g-h3">OffGamers · Top Focus Products per Service</h3>
+      <p class="g-purpose" data-draw="wk-focus-note" data-brand="OffGamers" data-source="weekly_focus"></p>
+      <div data-draw="wk-focus" data-brand="OffGamers" data-source="weekly_focus"></div>
     </div>
-    <div class="g-grid-2">
-      <div class="g-card" id="wk-ai-g2g" data-embeddable>
-        <h3 class="g-h3">AI source traffic · G2G</h3>
-        <div class="g-tw"><table class="g-t" data-source="weekly_ai" data-row-key="brand,source">
-          <thead><tr><th data-field="source">Source</th><th class="n" data-field="users">Users</th><th class="n" data-field="users_wow_pct">WoW</th><th class="n" data-field="revenue">Revenue</th><th class="n" data-field="revenue_wow_pct">WoW</th></tr></thead>
-          <tbody data-draw="wk-ai" data-brand="G2G"></tbody>
-        </table></div>
-      </div>
-      <div class="g-card" id="wk-ai-og" data-embeddable>
-        <h3 class="g-h3">AI source traffic · OffGamers</h3>
-        <div class="g-tw"><table class="g-t" data-source="weekly_ai" data-row-key="brand,source">
-          <thead><tr><th data-field="source">Source</th><th class="n" data-field="users">Users</th><th class="n" data-field="users_wow_pct">WoW</th><th class="n" data-field="revenue">Revenue</th><th class="n" data-field="revenue_wow_pct">WoW</th></tr></thead>
-          <tbody data-draw="wk-ai" data-brand="OffGamers"></tbody>
-        </table></div>
-      </div>
+    <div class="g-card" id="wk-ai" data-embeddable>
+      <h3 class="g-h3">AI Source · ChatGPT · Perplexity · Gemini · Claude · Copilot</h3>
+      <p class="g-purpose">GA4 users and revenue from sessions whose source is an AI assistant, latest week against the week before.</p>
+      <div class="g-grid-2" data-draw="wk-ai" data-source="weekly_ai"></div>
     </div>
   </section>
 
@@ -831,7 +832,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261223m"></script>
-<script src="app/start.js?v=20261223m"></script>
+<script src="app/runtime.js?v=20261223o"></script>
+<script src="app/start.js?v=20261223o"></script>
 </body>
 </html>

@@ -648,45 +648,95 @@ dash.calc('actions_all', {
 });
 
 // ---------- 10. Weekly snapshot
+// Brands in the order the snapshot shows them; markets in the order the sync lists them (main market first).
+const WK_BRANDS = ['G2G', 'OffGamers'];
+const wkLive = () => { const s = typeof window !== 'undefined' && window.__syncStatus && window.__syncStatus.sources && window.__syncStatus.sources.snapshot; return !!(s && (s.status === 'ok' || s.status === 'partial' || s.week)); };
 dash.calc('weekly_kpis', {
   title: 'Weekly KPIs by brand and market',
-  description: 'Latest complete Thursday–Wednesday week vs the week before: GSC organic clicks and GA4 organic revenue per brand and market.',
+  description: 'Latest complete Thursday–Wednesday week vs the week before: GSC organic clicks (that country) and GA4 organic revenue (that country) per brand and market.',
   inputs: ['weekly_brand_market'],
   fn: (weekly_brand_market) => {
     const weeks = [...new Set(weekly_brand_market.map((x) => x.week_start))].sort();
     const w1 = weeks[weeks.length - 1], w0 = weeks[weeks.length - 2];
-    const order = ['G2G US', 'G2G ID', 'OffGamers US', 'OffGamers ID'];
-    const get = (w, bm) => weekly_brand_market.find((x) => x.week_start === w && x.brand + ' ' + x.market === bm) || {};
-    return order.map((bm) => {
-      const c = get(w1, bm), p = get(w0, bm);
-      return { bm, week_start: w1, week_end: c.week_end, clicks: +c.organic_clicks, clicks_wow_pct: SEO.pct(+c.organic_clicks, +p.organic_clicks), revenue: +c.organic_revenue, revenue_wow_pct: SEO.pct(+c.organic_revenue, +p.organic_revenue) };
-    });
+    const markets = [...new Set(weekly_brand_market.map((x) => x.market))];
+    const brands = WK_BRANDS.filter((b) => weekly_brand_market.some((x) => x.brand === b)).concat([...new Set(weekly_brand_market.map((x) => x.brand))].filter((b) => !WK_BRANDS.includes(b)));
+    const get = (w, b, m) => weekly_brand_market.find((x) => x.week_start === w && x.brand === b && x.market === m) || {};
+    const v = (x) => (x === '' || x == null ? null : +x);
+    const out = [];
+    for (const b of brands) for (const [mi, m] of markets.entries()) {
+      const c = get(w1, b, m), p = get(w0, b, m);
+      out.push({ bm: b + ' ' + m, brand: b, market: m, market_rank: mi, week_start: w1, week_end: c.week_end, clicks: v(c.organic_clicks), clicks_wow_pct: SEO.pct(v(c.organic_clicks), v(p.organic_clicks)), revenue: v(c.organic_revenue), revenue_wow_pct: SEO.pct(v(c.organic_revenue), v(p.organic_revenue)) });
+    }
+    return out;
   },
 });
 dash.calc('weekly_focus', {
-  title: 'Focus products with ranking movement',
-  description: 'Movement = previous US rank − current US rank. Group: Not Ranked (no rank), New Rankings (no previous rank), Improving (+0.5 or more), Declining (-0.5 or less), else Stable.',
-  inputs: ['weekly_focus_products'],
-  fn: (weekly_focus_products) => weekly_focus_products.map((x) => {
-    const cur = num(x.us_rank), prev = num(x.prev_us_rank);
-    const mov = cur != null && prev != null ? SEO.r1(prev - cur) : null;
-    const group = cur == null ? 'Not Ranked' : prev == null ? 'New Rankings' : mov >= 0.5 ? 'Improving' : mov <= -0.5 ? 'Declining' : 'Stable';
-    return { brand: x.brand, service: x.service, product: x.product, focus_keyword: x.focus_keyword, landing_url: x.landing_url, us_rank: cur, prev_us_rank: prev, movement: mov, group, recommended_action: x.recommended_action, weekly_clicks: +x.weekly_clicks };
-  }),
+  title: 'Top focus products per service, US rank week over week',
+  description: 'G2G: every Final Tier List product, grouped by category (service). Its most competitive keyword = the Main Keyword with the best (lowest) US rank in the latest Thursday–Wednesday week: mean DataForSEO rank that week, or GSC average position (impression-weighted) for keyword + product page when DataForSEO has no check. WoW = last week’s rank − this week’s for that keyword (positive = improved). OffGamers: sample list until its focus products are connected.',
+  inputs: ['tier_list', 'main_keyword_assignments', 'dataforseo_rank_daily', 'gsc_query_page_daily', 'weekly_brand_market', 'weekly_focus_products'],
+  fn: (tier_list, mka, dfs, gqp, weekly_brand_market, weekly_focus_products) => {
+    const weeks = [...new Set(weekly_brand_market.map((x) => x.week_start))].sort();
+    const ws = weeks[weeks.length - 1]; if (!ws) return [];
+    const W1 = [ws, SEO.addDays(ws, 6)], W0 = [SEO.addDays(ws, -7), SEO.addDays(ws, -1)];
+    const inW = (d, w) => d >= w[0] && d <= w[1];
+    const kw = new Map(); // landing page → main keywords
+    for (const m of mka) { if (!kw.has(m.landing_page)) kw.set(m.landing_page, new Set()); kw.get(m.landing_page).add(String(m.main_keyword).toLowerCase()); }
+    for (const t of tier_list) if (!kw.has(t.landing_page) && t.keywords) kw.set(t.landing_page, new Set(String(t.keywords).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)));
+    const want = new Set([...kw.values()].flatMap((s) => [...s]));
+    const D = new Map(); // keyword → { s1, n1, s0, n0, url }
+    for (const x of dfs) {
+      const k = String(x.keyword).toLowerCase(); if (x.rank == null || !want.has(k)) continue;
+      const w = inW(x.date, W1) ? 1 : inW(x.date, W0) ? 0 : -1; if (w < 0) continue;
+      const o = D.get(k) || { s1: 0, n1: 0, s0: 0, n0: 0, url: '', d: '' }; o['s' + w] += +x.rank; o['n' + w]++;
+      if (w === 1 && x.date >= o.d) { o.d = x.date; o.url = x.landing_page; } D.set(k, o);
+    }
+    const G = new Map(); // keyword|page → { w1, s1, w0, s0 }
+    for (const x of gqp) {
+      const k = String(x.query).toLowerCase(); if (!want.has(k) || !(x.impressions > 0) || x.position == null) continue;
+      const w = inW(x.date, W1) ? 1 : inW(x.date, W0) ? 0 : -1; if (w < 0) continue;
+      const key = k + '\u0001' + x.landing_page; const o = G.get(key) || { w1: 0, s1: 0, w0: 0, s0: 0 };
+      o['w' + w] += x.impressions; o['s' + w] += x.position * x.impressions; G.set(key, o);
+    }
+    const out = [];
+    for (const t of tier_list) {
+      let best = null;
+      for (const k of kw.get(t.landing_page) || []) {
+        const d = D.get(k); let cur = null, prev = null, src = '', url = '';
+        if (d && d.n1) { cur = d.s1 / d.n1; prev = d.n0 ? d.s0 / d.n0 : null; src = 'DataForSEO'; url = d.url; }
+        else { const g = G.get(k + '\u0001' + t.landing_page); if (g && g.w1) { cur = g.s1 / g.w1; prev = g.w0 ? g.s0 / g.w0 : null; src = 'GSC'; url = t.landing_page; } }
+        if (cur != null && (!best || cur < best.cur)) best = { k, cur, prev, src, url };
+        if (!best) best = { k, cur: null, prev: null, src: '', url: '' };
+      }
+      const cur = best && best.cur != null ? SEO.r1(best.cur) : null, prev = best && best.prev != null ? SEO.r1(best.prev) : null;
+      const mov = cur != null && prev != null ? SEO.r1(prev - cur) : null;
+      out.push({ brand: 'G2G', service: t.category, product: t.product, tier: t.tier, landing_url: t.landing_page, focus_keyword: best ? best.k : '', ranked_url: best ? best.url : '', rank_source: best ? best.src : '',
+        us_rank: cur, prev_us_rank: prev, movement: mov, group: cur == null ? 'Not Ranked' : prev == null ? 'New Rankings' : mov >= 0.5 ? 'Improving' : mov <= -0.5 ? 'Declining' : 'Stable' });
+    }
+    if (!wkLive()) for (const x of weekly_focus_products.filter((r) => r.brand !== 'G2G')) {
+      const cur = num(x.us_rank), prev = num(x.prev_us_rank); const mov = cur != null && prev != null ? SEO.r1(prev - cur) : null;
+      out.push({ brand: x.brand, service: x.service, product: x.product, tier: '', landing_url: String(x.landing_url || '').replace(/^(https?:\/\/)?[^/]+/, ''), focus_keyword: x.focus_keyword, ranked_url: '', rank_source: '', us_rank: cur, prev_us_rank: prev, movement: mov,
+        group: cur == null ? 'Not Ranked' : prev == null ? 'New Rankings' : mov >= 0.5 ? 'Improving' : mov <= -0.5 ? 'Declining' : 'Stable' });
+    }
+    return out;
+  },
 });
 dash.calc('weekly_ai', {
   title: 'AI source traffic, week over week',
-  description: 'GA4 users and revenue from AI assistant sources per brand, latest week vs the week before.',
+  description: 'GA4 users and revenue from sessions whose source is an AI assistant (ChatGPT, Perplexity, Gemini, Claude, Copilot…) per brand, latest week vs the week before.',
   inputs: ['weekly_ai_sources'],
   fn: (weekly_ai_sources) => {
     const weeks = [...new Set(weekly_ai_sources.map((x) => x.week_start))].sort();
     const w1 = weeks[weeks.length - 1], w0 = weeks[weeks.length - 2]; const out = [];
-    for (const brand of ['G2G', 'OffGamers']) for (const source of ['ChatGPT', 'Gemini', 'Perplexity', 'Claude', 'Copilot']) {
-      const c = weekly_ai_sources.find((x) => x.week_start === w1 && x.brand === brand && x.source === source) || {};
-      const p = weekly_ai_sources.find((x) => x.week_start === w0 && x.brand === brand && x.source === source) || {};
-      out.push({ brand, source, users: +c.users, users_wow_pct: SEO.pct(+c.users, +p.users), revenue: +c.revenue, revenue_wow_pct: SEO.pct(+c.revenue, +p.revenue) });
+    const brands = WK_BRANDS.filter((b) => weekly_ai_sources.some((x) => x.brand === b));
+    for (const brand of brands) {
+      const sources = [...new Set(weekly_ai_sources.filter((x) => x.brand === brand && (x.week_start === w1 || x.week_start === w0)).map((x) => x.source))];
+      for (const source of sources) {
+        const c = weekly_ai_sources.find((x) => x.week_start === w1 && x.brand === brand && x.source === source) || {};
+        const p = weekly_ai_sources.find((x) => x.week_start === w0 && x.brand === brand && x.source === source) || {};
+        out.push({ brand, source, users: +c.users || 0, prev_users: +p.users || 0, users_wow_pct: SEO.pct(+c.users || 0, +p.users || 0), revenue: +c.revenue || 0, prev_revenue: +p.revenue || 0, revenue_wow_pct: SEO.pct(+c.revenue || 0, +p.revenue || 0) });
+      }
     }
-    return out;
+    return out.sort((a, b) => WK_BRANDS.indexOf(a.brand) - WK_BRANDS.indexOf(b.brand) || b.users - a.users);
   },
 });
 
