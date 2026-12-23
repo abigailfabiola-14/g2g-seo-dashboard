@@ -1295,13 +1295,14 @@ dash.draw('wk-published', (host) => {
 // ---------- Weekly Snapshot PDF: a light A4 print document laid out like the G2G SEO Tools "Overview SEO Weekly Snapshot"
 // export (running header with a red rule, KPI table, red-bar / green-line trend charts, focus product tables, AI source tables,
 // methodology, "Page n of N" footer). Built from the same data as the tab, for the market selected in the filter.
-const PR = { red: '#DC2626', green: '#10B981', up: '#15803D', down: '#C81E1E', warn: '#C2410C', ink: '#111827', muted: '#6B7280', line: '#E5E7EB', head: '#F7F8FA' };
+const PR = { blue: '#3B63E0', red: '#DC2626', green: '#10B981', up: '#15803D', down: '#C81E1E', warn: '#C2410C', ink: '#111827', muted: '#6B7280', line: '#E5E7EB', head: '#F7F8FA' };
 const prEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const prTraffic = (v) => (v == null ? '—' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(Math.round(v)));
 const prUsd = (v) => (v == null ? '—' : v >= 1e6 ? '$' + (v / 1e6).toFixed(1) + 'M' : v >= 1000 ? '$' + Math.round(v / 1000) + 'K' : '$' + Math.round(v));
 const prPct = (v) => (v == null ? '<span style="color:' + PR.muted + '">—</span>' : Math.abs(v) < 0.5 ? '<span style="color:' + PR.muted + '">flat</span>' : '<span style="color:' + (v > 0 ? PR.up : PR.down) + '">' + (v > 0 ? '+' : '') + Math.round(v) + '%</span>');
 const prBM = (brand, market) => brand + ' · ' + market;
-function prChart(rows, title) {
+function prChart(rows, title, bar) {
+  bar = bar || PR.red; // G2G red bars, OffGamers blue bars (as in the G2G SEO Tools export); revenue line green for both
   const W = 330, H = 190, m = { t: 26, r: 38, b: 20, l: 34 };
   const yc = d3.scaleLinear().domain([0, (d3.max(rows, (r) => r.c) || 1) * 1.12]).nice(6).range([H - m.b, m.t]);
   const yr = d3.scaleLinear().domain([0, (d3.max(rows, (r) => r.r) || 1) * 1.12]).nice(6).range([H - m.b, m.t]);
@@ -1309,12 +1310,12 @@ function prChart(rows, title) {
   const f1 = (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(v));
   let s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + prEsc(title) + ' weekly clicks and revenue" style="font-family:Arial,Helvetica,sans-serif">';
   s += '<rect x="' + (W - m.r - 92) + '" y="6" width="9" height="7" fill="' + PR.green + '"/><text x="' + (W - m.r - 80) + '" y="12.5" font-size="6.5" fill="' + PR.muted + '">Revenue</text>';
-  s += '<rect x="' + (W - m.r - 46) + '" y="6" width="9" height="7" fill="' + PR.red + '"/><text x="' + (W - m.r - 34) + '" y="12.5" font-size="6.5" fill="' + PR.muted + '">Clicks</text>';
+  s += '<rect x="' + (W - m.r - 46) + '" y="6" width="9" height="7" fill="' + bar + '"/><text x="' + (W - m.r - 34) + '" y="12.5" font-size="6.5" fill="' + PR.muted + '">Clicks</text>';
   for (const t of yc.ticks(6)) s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + yc(t) + '" y2="' + yc(t) + '" stroke="' + PR.line + '" stroke-width="0.5"/><text x="' + (m.l - 4) + '" y="' + (yc(t) + 2) + '" font-size="5.5" text-anchor="end" fill="' + PR.muted + '">' + (t >= 1000 ? (t / 1000).toFixed(1) + 'K' : t) + '</text>';
   for (const t of yr.ticks(6)) s += '<text x="' + (W - m.r + 4) + '" y="' + (yr(t) + 2) + '" font-size="5.5" fill="' + PR.muted + '">$' + (t >= 10000 ? Math.round(t / 1000) + 'K' : t >= 1000 ? (t / 1000).toFixed(1) + 'K' : t) + '</text>';
   rows.forEach((r, i) => {
     if (r.c == null) return;
-    s += '<rect x="' + x(r.w) + '" y="' + yc(r.c) + '" width="' + x.bandwidth() + '" height="' + (yc(0) - yc(r.c)) + '" fill="' + PR.red + '"/>';
+    s += '<rect x="' + x(r.w) + '" y="' + yc(r.c) + '" width="' + x.bandwidth() + '" height="' + (yc(0) - yc(r.c)) + '" fill="' + bar + '"/>';
     if (i % 4 === 0 || i === rows.length - 1) s += '<text x="' + (x(r.w) + x.bandwidth() / 2) + '" y="' + (yc(r.c) - 3) + '" font-size="5.5" font-weight="700" text-anchor="middle" fill="' + PR.ink + '">' + f1(r.c) + '</text>';
   });
   const pts = rows.filter((r) => r.r != null).map((r) => [x(r.w) + x.bandwidth() / 2, yr(r.r)]);
@@ -1347,7 +1348,7 @@ function wkPrintHTML() {
   for (const r of kpis) {
     const rows = (bm.status === 'ok' ? bm.data : []).filter((x) => x.brand === r.brand && x.market === r.market && (x.segment || 'all') === r.segment).sort((a, c) => (a.week_start < c.week_start ? -1 : 1)).slice(-13)
       .map((x) => ({ w: x.week_start, c: x.organic_clicks === '' || x.organic_clicks == null ? null : +x.organic_clicks, r: x.organic_revenue === '' || x.organic_revenue == null ? null : +x.organic_revenue }));
-    b += '<div class="chart"><div class="ct">' + prEsc(prBM(r.brand, r.market)).toUpperCase() + '</div>' + prChart(rows, prBM(r.brand, r.market)) + '</div>';
+    b += '<div class="chart"><div class="ct">' + prEsc(prBM(r.brand, r.market)).toUpperCase() + '</div>' + prChart(rows, prBM(r.brand, r.market), /offgamers/i.test(r.brand) ? PR.blue : PR.red) + '</div>';
   }
   b += '</div>';
   const rankCol = (v) => (v == null ? PR.muted : v < 4 ? PR.up : v < 11 ? PR.warn : PR.down);
