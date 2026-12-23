@@ -538,26 +538,25 @@ dash.draw('kp-table', (tb) => {
     },
     after: (r) => {
       if (!r.main_keywords || !S.expanded.has(r.landing_page)) return null;
-      const tr = el('tr', 'g-sub'); const td = el('td'); td.colSpan = 12; tr.append(td);
-      if (kd.status !== 'ok') { td.append(el('p', 'g-empty', kd.status === 'loading' ? 'Loading Main Keywords…' : 'Main Keywords could not load.')); return tr; }
+      // Main Keyword rows go straight into this table (same 12 columns), so they line up with the page row and freeze the same way.
+      const frag = document.createDocumentFragment();
+      if (kd.status !== 'ok') { const tr = el('tr', 'g-kwrow'); const td = el('td', 'g-empty', kd.status === 'loading' ? 'Loading Main Keywords…' : 'Main Keywords could not load.'); td.colSpan = 12; tr.append(td); frag.append(tr); return frag; }
       const kws = kd.data.filter((k) => k.landing_page === r.landing_page);
-      const t = el('table', 'g-t'); t.setAttribute('data-source', 'keypages_keywords'); t.setAttribute('data-row-key', 'landing_page,main_keyword');
-      const head = el('tr');
-      [['main_keyword', 'Main Keyword', 0], ['clicks', 'Clicks', 1], ['prev_clicks', 'Comparison', 1], ['clicks_change_pct', 'Δ', 1], ['impressions', 'Impr.', 1], ['prev_impressions', 'Comparison', 1], ['impressions_change_pct', 'Δ', 1], ['avg_position', 'Avg Position', 1], ['prev_position', 'Comparison', 1], ['movement', 'Δ', 1]].forEach(([f, l, n]) => { const th = el('th', n ? 'n' : '', l); th.setAttribute('data-field', f); head.append(th); });
-      const th = el('thead'); th.append(head); const body = el('tbody'); body.dataset.cmp = 'kp-sub'; t.append(th, body);
-      fillTable(body, kws, [
-        { f: 'main_keyword', render: (k, c) => { const b = el('button', 'g-link', k.main_keyword); b.type = 'button'; b.title = 'Open in Keyword Rankings'; b.onclick = (e) => { e.stopPropagation(); goToKeyword(k.main_keyword, k.landing_page); }; c.append(b); } },
+      if (!kws.length) { const tr = el('tr', 'g-kwrow'); const td = el('td', 'g-empty', 'No Main Keywords assigned to this URL.'); td.colSpan = 12; tr.append(td); frag.append(tr); return frag; }
+      const tmpT = el('table'); tmpT.dataset.rowKey = 'main_keyword'; const tmp = el('tbody'); tmp.dataset.cmp = 'kp-sub'; tmpT.append(tmp);
+      fillTable(tmp, kws, [
+        { f: '', render: () => {} },
+        { f: 'main_keyword', cls: 'g-kwname', render: (k, c) => { const b = el('button', 'g-link', k.main_keyword); b.type = 'button'; b.title = 'Open in Keyword Rankings'; b.onclick = (e) => { e.stopPropagation(); goToKeyword(k.main_keyword, k.landing_page); }; c.append(b); } },
         { f: 'clicks', fmt: 'num', n: 1 }, { f: 'prev_clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'),
         { f: 'impressions', fmt: 'num', n: 1 }, { f: 'prev_impressions', fmt: 'num', n: 1 }, chgCell('impressions_change_pct', 'up'),
         posCell('avg_position', 'position_source'), posCell('prev_position', 'prev_position_source'), chgCell('movement', 'up', 'mov'),
-      ], { empty: 'No Main Keywords assigned to this URL.' });
-      td.append(t); td.addEventListener('click', (e) => e.stopPropagation());
-      return tr;
+        { f: '', render: () => {} },
+      ]);
+      for (const tr of [...tmp.rows]) { tr.classList.add('g-kwrow'); tr.addEventListener('click', (e) => e.stopPropagation()); frag.append(tr); }
+      return frag;
     },
   });
   const table = tb.closest('table'); fitCols(table, DELTA_COLS); freezeCols(table, 2);
-  // Expanded Main Keyword tables keep their keyword column frozen too, like the rows around them.
-  tb.querySelectorAll('tr.g-sub table').forEach((t) => { fitCols(t, DELTA_COLS); freezeCols(t, 1); });
 });
 
 // ================= 3. Keyword rankings
@@ -596,7 +595,26 @@ dash.draw('kw-table', (tb) => {
   });
   const table = tb.closest('table'); fitCols(table, DELTA_COLS); freezeCols(table, 2);
 });
-S.kaOff = new Set(); S.kaUrl = '';
+S.kaOff = new Set(); S.kaUrl = ''; S.kaOpen = new Set();
+// Ranking analysis: a multi-URL finding shows its best-ranked URL; the rest open as sub-rows (like Main Keywords on Keypages).
+function kaParse(r) {
+  const urls = String(r.landing_page || '').split(' | ').filter(Boolean);
+  if (urls.length < 2) return null;
+  const parts = String(r.detail || '').split('; ').map((s) => s.match(/^(.*) at GSC position ([\d.]+)$/));
+  const pos = new Map(parts.filter(Boolean).map((m) => [m[1], +m[2]]));
+  const list = urls.map((u, i) => ({ u, p: pos.has(u) ? pos.get(u) : null, i })).sort((a, b) => (a.p == null) - (b.p == null) || a.p - b.p || a.i - b.i);
+  const ps = list.map((x) => x.p).filter((p) => p != null);
+  return { list, lo: ps.length ? Math.min(...ps) : null, hi: ps.length ? Math.max(...ps) : null };
+}
+function kaUrls(r, td) {
+  const k = kaParse(r); if (!k) { td.textContent = r.landing_page || '—'; return; }
+  td.append(el('span', 'g-caret', S.kaOpen.has(r.id) ? '▾' : '▸'), document.createTextNode(k.list[0].u));
+}
+function kaDetail(r, td) {
+  const k = kaParse(r); if (!k || k.lo == null) { td.textContent = r.detail || '—'; return; }
+  const n = k.list.length;
+  td.textContent = n + ' URLs rank · ' + (k.lo === k.hi ? 'all at GSC position ' + SEO.fmt(k.lo, 'pos') : 'GSC position ' + SEO.fmt(k.lo, 'pos') + '–' + SEO.fmt(k.hi, 'pos'));
+}
 document.querySelectorAll('#ka-url').forEach((i) => i.addEventListener('input', () => { S.kaUrl = i.value; dash.draw('kw-analysis'); }));
 dash.draw('kw-analysis', (tb) => {
   const d = dash.data('keyword_analysis'); if (statusMsg(tb, d, 4)) return;
@@ -604,7 +622,30 @@ dash.draw('kw-analysis', (tb) => {
   if (th) checklist(th, 'Finding', [...new Set(d.data.map((r) => r.type))].sort(), S.kaOff, () => dash.draw('kw-analysis'));
   const q = S.kaUrl.trim().toLowerCase();
   const rows = d.data.filter((r) => !S.kaOff.has(r.type) && (!q || String(r.landing_page || '').toLowerCase().includes(q)));
-  fillTable(tb, paginate('kw-analysis', sorted('kw-analysis', rows), 'kw-analysis'), [{ f: 'type', render: (r, td) => td.append(pill(r.type, /Improving/.test(r.type) ? 'g-good' : /cannibal|High volume/.test(r.type) ? 'g-warnc' : 'g-bad')) }, { f: 'query' }, urlCell('landing_page'), { f: 'detail' }], { empty: 'Nothing flagged for the filtered keywords.' });
+  fillTable(tb, paginate('kw-analysis', sorted('kw-analysis', rows), 'kw-analysis'), [{ f: 'type', render: (r, td) => td.append(pill(r.type, /Improving/.test(r.type) ? 'g-good' : /cannibal|High volume/.test(r.type) ? 'g-warnc' : 'g-bad')) }, { f: 'query', cls: 'g-kaw' }, { f: 'landing_page', cls: 'g-url g-kaw', render: kaUrls }, { f: 'detail', cls: 'g-kaw', render: kaDetail }], {
+    empty: 'Nothing flagged for the filtered keywords.',
+    rowClass: (r) => (kaParse(r) ? 'g-click' : ''),
+    onRow: (tr, r) => {
+      if (!kaParse(r)) return;
+      tr.tabIndex = 0; tr.setAttribute('aria-expanded', S.kaOpen.has(r.id) ? 'true' : 'false');
+      const toggle = () => { if (S.kaOpen.has(r.id)) S.kaOpen.delete(r.id); else S.kaOpen.add(r.id); dash.draw('kw-analysis'); };
+      tr.addEventListener('click', toggle);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    },
+    after: (r) => {
+      const k = kaParse(r); if (!k || !S.kaOpen.has(r.id)) return null;
+      const frag = document.createDocumentFragment();
+      for (const x of k.list.slice(1)) {
+        const tr = el('tr', 'g-kwrow');
+        tr.append(el('td'), el('td'), el('td', 'g-url g-kaw g-kwname', x.u), el('td', 'g-kaw', x.p == null ? '—' : 'GSC position ' + SEO.fmt(x.p, 'pos')));
+        frag.append(tr);
+      }
+      return frag;
+    },
+  });
+  // Finding is exactly as wide as its longest label; Keyword / URL / Detail split the rest evenly (fixed layout).
+  const tbl = tb.closest('table'); const fth = tbl.querySelector('th[data-field="type"]');
+  if (fth) { const w = Math.max(110, ...[...tb.querySelectorAll('td:first-child .g-pill')].map((p) => p.offsetWidth)); if (w > 0) fth.style.width = (w + 24) + 'px'; }
 });
 
 // ================= 4. Organic revenue
@@ -616,7 +657,7 @@ dash.draw('rv-chart', (host) => {
 dash.draw('rv-table', (tb) => {
   const d = dash.data('revenue_table'); if (statusMsg(tb, d, 6)) return;
   const sel = dash.params().rv_sel;
-  fillTable(tb, sorted('rv-table', d.data), [urlCell('landing_page'), { f: 'revenue', fmt: 'usd', n: 1 }, { f: 'prev_revenue', fmt: 'usd', n: 1 }, chgCell('change_pct', 'up'), { f: 'variants', fmt: 'num', n: 1 },
+  fillTable(tb, sorted('rv-table', d.data), [{ f: 'landing_page', cls: 'g-url', render: (r, td) => { td.textContent = r.landing_page || '—'; td.title = r.landing_page || ''; } }, { f: 'revenue', fmt: 'usd', n: 1 }, { f: 'prev_revenue', fmt: 'usd', n: 1 }, chgCell('change_pct', 'up'), { f: 'variants', fmt: 'num', n: 1 },
     { f: 'trend', render: (r, td) => td.append(pill(r.trend, r.trend === 'Improving' ? 'g-good' : r.trend === 'Declining' ? 'g-bad' : r.trend === 'Investigate' ? 'g-warnc' : 'g-flat')) }], {
     rowClass: (r) => 'g-click' + (r.landing_page === sel ? ' g-sel' : ''),
     onRow: (tr, r) => tr.addEventListener('click', () => dash.setParams({ rv_sel: sel === r.landing_page ? '' : r.landing_page })),
@@ -765,14 +806,15 @@ async function blWrite(fn) {
   return ok;
 }
 dash.draw('op-backlinks', (tb) => {
-  const d = dash.data('backlink_table'); if (statusMsg(tb, d, 12)) return;
+  const d = dash.data('backlink_table'); if (statusMsg(tb, d, 11)) return;
   const rows = d.data.filter((r) => (!blStatus || r.status === blStatus) && (!blQ || String(r.placement_url || '').toLowerCase().includes(blQ)));
   const editing = (r) => S.blEdit === r.link_id;
   const inputs = {};
-  const field = (f, kind) => ({ f, cls: f === 'notes' ? 'g-notes' : f.endsWith('url') ? 'g-url' : '', render: (r, td) => {
+  const field = (f, kind) => ({ f, cls: f === 'notes' ? 'g-notes' : f === 'placement_url' ? 'g-url g-place' : f.endsWith('url') ? 'g-url' : '', render: (r, td) => {
     if (!editing(r)) {
       if (f === 'status') { td.append(pill(r.status, r.status === 'Live' ? 'g-good' : r.status === 'Lost' ? 'g-bad' : r.status === 'Cancelled' ? 'g-flat' : 'g-warnc')); return; }
       if (f === 'source') { td.append(pill(r.source, r.origin === 'Manual' ? 'g-good' : r.edited ? 'g-warnc' : 'g-flat')); return; }
+      if (f === 'placement_url' && /^https?:\/\//i.test(r.placement_url || '')) { const a = el('a', null, r.placement_url); a.href = r.placement_url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = r.placement_url; a.addEventListener('click', (e) => e.stopPropagation()); td.append(a); return; }
       td.textContent = f === 'acquired' ? (r.acquired ? SEO.fmt(r.acquired, 'date') : '—') : (r[f] == null || r[f] === '' ? '—' : r[f]);
       return;
     }
@@ -785,7 +827,7 @@ dash.draw('op-backlinks', (tb) => {
     inputs[f] = inp; td.append(inp);
   } });
   fillTable(tb, paginate('op-backlinks', sorted('op-backlinks', S.sort['op-backlinks'] ? rows : rows.slice().sort((a, b) => (String(a.acquired || '') < String(b.acquired || '') ? 1 : -1))), 'op-backlinks'), [
-    { f: 'referring_domain' }, field('target_url'), field('anchor_text'), field('utm_source'), { f: 'referral_sessions', fmt: 'num', n: 1 }, chgCell('referral_change_pct', 'up'),
+    { f: 'referring_domain' }, field('target_url'), field('anchor_text'), { f: 'referral_sessions', fmt: 'num', n: 1 }, chgCell('referral_change_pct', 'up'),
     field('link_type'), field('status'), field('acquired', 'date'), field('placement_url'),
     field('notes'),
     { f: '', render: (r, td) => {

@@ -160,9 +160,28 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 .g-even th.g-fit,.g-even td.g-fit{width:1%!important;min-width:0!important;max-width:none!important;white-space:nowrap}
 .g-sub .g-t td.g-frz,.g-sub .g-t th.g-frz{background:var(--color-panel)}
 /* Revenue: 500px parent page column */
-[data-table="rv-table"] th[data-field="landing_page"],[data-table="rv-table"] tbody td:first-child{width:500px;min-width:500px;max-width:500px;overflow:hidden;text-overflow:ellipsis}
+/* Revenue: fixed layout; the parent page takes all remaining width (one line, "…" when longer), Trend sits at the right end */
+.g-rv{table-layout:fixed;width:100%}
+.g-rv th[data-field="landing_page"],.g-rv tbody td:first-child{width:auto!important;min-width:0!important;max-width:none!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-rv th.n,.g-rv td.n{width:120px!important;min-width:0!important;max-width:none!important}
+.g-rv th.g-fit,.g-rv td.g-fit{width:80px!important}
+.g-rv th[data-field="trend"],.g-rv tbody td:last-child{width:110px;text-align:right}
+.g-rv th[data-field="trend"] .g-sorticon,.g-rv th[data-field="trend"]{padding-right:12px}
+/* Ranking analysis: Finding as wide as its longest value; Keyword / URL / Detail share the rest, only Detail wraps */
+.g-ka{table-layout:fixed;width:100%}
+.g-ka th[data-field="type"]{width:260px}
+.g-ka tbody td:first-child{white-space:nowrap;overflow:visible}
+.g-ka td.g-kaw{white-space:normal;word-break:normal;overflow-wrap:break-word}
+.g-ka tr.g-kwrow td.g-kwname{padding-left:24px}
+.g-bl tbody td{vertical-align:middle}
+/* Keypages: Main Keyword rows sit in the parent table, so every column lines up with the row above */
+tr.g-kwrow td{background:color-mix(in srgb,var(--color-fg) 3%,var(--color-panel));font-size:calc(var(--fs-table) - 0.5px)}
+tr.g-kwrow td.g-kwname{padding-left:30px}
+tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding-top:4px;padding-bottom:4px}
 /* Paid backlinks: one-line URLs, anchor and date; Notes 150px and wrapping */
-.g-bl th[data-field="notes"],.g-bl td.g-notes{width:150px;min-width:150px;max-width:150px;white-space:normal}
+.g-bl th[data-field="notes"],.g-bl td.g-notes{width:300px!important;min-width:300px!important;max-width:300px!important;white-space:normal!important;overflow-wrap:anywhere}
+.g-bl th[data-field="placement_url"],.g-bl td.g-place{width:300px!important;min-width:300px!important;max-width:300px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-bl td.g-place a{color:inherit}
 .g-bl td .g-in,.g-bl td .dash-select{min-width:120px}
 
 
@@ -386,7 +405,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
       <h3 class="g-h3">Landing page performance</h3>
       <p class="g-purpose">Avg. position will be labeled “GSC” if DataForSEO hasn’t checked those keywords yet.</p>
       <div class="g-tw"><table class="g-t g-even" data-source="keypages_table" data-row-key="landing_page" data-table="kp-table">
-        <thead><tr><th data-field="tier" data-sort="tier">Tier</th><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks"><span data-draw="cmp-th" data-kind="value" data-base="Clicks">Clicks · Prev.</span></th><th class="n" data-field="change_pct" data-sort="change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th class="n" data-field="impressions" data-sort="impressions">Impr.</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions"><span data-draw="cmp-th" data-kind="value" data-base="Impr.">Impr. · Prev.</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="prev_position" data-sort="prev_position"><span data-draw="cmp-th" data-kind="value" data-base="Position">Position · Prev.</span></th><th class="n" data-field="movement" data-sort="movement"><span data-draw="cmp-th" data-kind="movement">Δ</span></th><th data-field="status" data-sort="status">Status</th></tr></thead>
+        <thead><tr><th data-field="tier" data-sort="tier">Tier</th><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks"><span data-draw="cmp-th" data-kind="value" data-base="Clicks">Clicks · Prev.</span></th><th class="n" data-field="change_pct" data-sort="change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th class="n" data-field="impressions" data-sort="impressions">Impr</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions"><span data-draw="cmp-th" data-kind="value" data-base="Impr">Impr · Prev.</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th class="n" data-field="avg_position" data-sort="avg_position">Pos</th><th class="n" data-field="prev_position" data-sort="prev_position"><span data-draw="cmp-th" data-kind="value" data-base="Pos">Pos · Prev.</span></th><th class="n" data-field="movement" data-sort="movement"><span data-draw="cmp-th" data-kind="movement">Δ</span></th><th data-field="status" data-sort="status">Status</th></tr></thead>
         <tbody data-draw="kp-table"></tbody>
       </table></div>
       <div class="g-pager" data-pager="kp-table"></div>
@@ -426,7 +445,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
     <div class="g-card" id="kw-table-card" data-embeddable>
       <h3 class="g-h3">Keyword performance</h3>
       <div class="g-tw"><table class="g-t g-even" data-source="keyword_table" data-row-key="query,landing_page" data-table="kw-table">
-        <thead><tr><th data-field="query" data-sort="query">Exact Keyword</th><th data-field="landing_page" data-sort="landing_page">Exact URL</th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="prev_position" data-sort="prev_position"><span data-draw="cmp-th" data-kind="value" data-base="Position">Position · Prev.</span></th><th class="n" data-field="movement" data-sort="movement"><span data-draw="cmp-th" data-kind="movement">Δ</span></th><th class="n" data-field="impressions" data-sort="impressions">GSC Impressions</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions"><span data-draw="cmp-th" data-kind="value" data-base="Impr.">Impr. · Prev.</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks"><span data-draw="cmp-th" data-kind="value" data-base="Clicks">Clicks · Prev.</span></th><th class="n" data-field="clicks_change_pct" data-sort="clicks_change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th data-field="status" data-sort="status">Status</th></tr></thead>
+        <thead><tr><th data-field="query" data-sort="query">Exact Keyword</th><th data-field="landing_page" data-sort="landing_page">Exact URL</th><th class="n" data-field="avg_position" data-sort="avg_position">Pos.</th><th class="n" data-field="prev_position" data-sort="prev_position"><span data-draw="cmp-th" data-kind="value" data-base="Pos">Pos · Prev.</span></th><th class="n" data-field="movement" data-sort="movement"><span data-draw="cmp-th" data-kind="movement">Δ</span></th><th class="n" data-field="impressions" data-sort="impressions">Impr</th><th class="n" data-field="prev_impressions" data-sort="prev_impressions"><span data-draw="cmp-th" data-kind="value" data-base="Impr">Impr · Prev.</span></th><th class="n" data-field="impressions_change_pct" data-sort="impressions_change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th class="n" data-field="clicks" data-sort="clicks">Clicks</th><th class="n" data-field="prev_clicks" data-sort="prev_clicks"><span data-draw="cmp-th" data-kind="value" data-base="Clicks">Clicks · Prev.</span></th><th class="n" data-field="clicks_change_pct" data-sort="clicks_change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th data-field="status" data-sort="status">Status</th></tr></thead>
         <tbody data-draw="kw-table"></tbody>
       </table></div>
       <div class="g-pager" data-pager="kw-table"></div>
@@ -435,7 +454,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
       <h3 class="g-h3">Ranking analysis</h3>
       <p class="g-purpose">Built from the filtered keyword table above.</p>
       <div class="g-filters"><label class="g-field">URL filter<input class="g-in" id="ka-url" placeholder="URL contains"></label></div>
-      <div class="g-tw"><table class="g-t" data-source="keyword_analysis" data-row-key="id" data-table="kw-analysis">
+      <div class="g-tw"><table class="g-t g-ka" data-source="keyword_analysis" data-row-key="id" data-table="kw-analysis">
         <thead><tr><th data-field="type" data-sort="type">Finding</th><th data-field="query" data-sort="query">Keyword</th><th data-field="landing_page" data-sort="landing_page">URL</th><th data-field="detail" data-sort="detail">Detail</th></tr></thead>
         <tbody data-draw="kw-analysis"></tbody>
       </table></div>
@@ -470,8 +489,8 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
     </div>
     <div class="g-card" id="rv-table-card" data-embeddable>
       <h3 class="g-h3">Revenue by parent landing page</h3>
-      <div class="g-tw"><table class="g-t g-even" data-source="revenue_table" data-row-key="landing_page" data-table="rv-table">
-        <thead><tr><th data-field="landing_page" data-sort="landing_page">Parent Landing Page</th><th class="n" data-field="revenue" data-sort="revenue">Organic Revenue</th><th class="n" data-field="prev_revenue" data-sort="prev_revenue"><span data-draw="cmp-th" data-kind="value" data-base="Revenue">Revenue · Prev.</span></th><th class="n" data-field="change_pct" data-sort="change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th class="n" data-field="variants" data-sort="variants">URL variants</th><th data-field="trend" data-sort="trend">Trend</th></tr></thead>
+      <div class="g-tw"><table class="g-t g-even g-rv" data-source="revenue_table" data-row-key="landing_page" data-table="rv-table">
+        <thead><tr><th data-field="landing_page" data-sort="landing_page">Parent Landing Page</th><th class="n" data-field="revenue" data-sort="revenue">Organic Rev</th><th class="n" data-field="prev_revenue" data-sort="prev_revenue"><span data-draw="cmp-th" data-kind="value" data-base="Rev">Rev · Prev.</span></th><th class="n" data-field="change_pct" data-sort="change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th class="n" data-field="variants" data-sort="variants">URL variants</th><th data-field="trend" data-sort="trend">Trend</th></tr></thead>
         <tbody data-draw="rv-table"></tbody>
       </table></div>
     </div>
@@ -629,7 +648,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
         </div></div>
       <p class="g-msg" id="bl-msg" hidden>That wasn’t saved. Only editors of this dashboard can change backlinks.</p>
       <div class="g-tw"><table class="g-t g-even g-bl" data-source="backlink_table" data-row-key="link_id" data-table="op-backlinks">
-        <thead><tr><th data-field="referring_domain" data-sort="referring_domain">Referring domain</th><th data-field="target_url" data-sort="target_url">Target URL</th><th data-field="anchor_text" data-sort="anchor_text">Anchor text</th><th data-field="utm_source" data-sort="utm_source">utm_source</th><th class="n" data-field="referral_sessions" data-sort="referral_sessions">Ref. Sessions</th><th class="n" data-field="referral_change_pct" data-sort="referral_change_pct">Δ</th><th data-field="link_type" data-sort="link_type">Link type</th><th data-field="status" data-sort="status">Status</th><th data-field="acquired" data-sort="acquired">Acquired</th><th data-field="placement_url" data-sort="placement_url">Placement URL</th><th data-field="notes">Notes</th><th>Edit</th></tr></thead>
+        <thead><tr><th data-field="referring_domain" data-sort="referring_domain">Referring domain</th><th data-field="target_url" data-sort="target_url">Target URL</th><th data-field="anchor_text" data-sort="anchor_text">Anchor text</th><th class="n" data-field="referral_sessions" data-sort="referral_sessions">Ref. Sessions</th><th class="n" data-field="referral_change_pct" data-sort="referral_change_pct">Δ</th><th data-field="link_type" data-sort="link_type">Link type</th><th data-field="status" data-sort="status">Status</th><th data-field="acquired" data-sort="acquired">Acquired</th><th data-field="placement_url" data-sort="placement_url">Placement URL</th><th data-field="notes">Notes</th><th>Edit</th></tr></thead>
         <tbody data-draw="op-backlinks"></tbody>
       </table></div>
       <div class="g-pager" data-pager="op-backlinks"></div>
@@ -843,7 +862,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261224g"></script>
-<script src="app/start.js?v=20261224g"></script>
+<script src="app/runtime.js?v=20261224j"></script>
+<script src="app/start.js?v=20261224j"></script>
 </body>
 </html>
