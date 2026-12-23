@@ -189,33 +189,32 @@ dash.calc('ai_src_prompt_stats', {
     }).filter(Boolean);
   },
 });
-// Peec AI's Performance matrix / Top rankings: per topic, per tag and per topic × tag, every brand's visibility, share of voice, position and sentiment.
+// Peec AI's Performance matrix / Top rankings: per topic, per AI model (platform) and per topic × AI model,
+// every brand's visibility, share of voice, position and sentiment.
 dash.calc('ai_topic_metrics', {
-  title: 'Brand metrics by topic and tag (Peec AI)',
-  description: 'For the selected period, from the per-prompt Peec AI data: each brand’s visibility (answers mentioning it ÷ all answers), share of voice (its mentions ÷ all tracked brands’ mentions), average position and sentiment, grouped per topic (group = topic), per tag (group = tag) and per topic × tag (group = cell). A prompt with several tags counts under each. Prompts without a topic only appear in the per-tag rows. Empty until Peec AI is connected.',
-  inputs: ['peec_prompt_brand_daily', 'peec_prompts', 'peec_brands'],
-  fn: (pb, prompts, brands) => {
+  title: 'Brand metrics by topic and AI model (Peec AI)',
+  description: 'For the selected period, every tracked brand\u2019s visibility (answers mentioning it \u00f7 all answers), share of voice (its mentions \u00f7 all tracked brands\u2019 mentions), average position and sentiment, grouped per topic (from the per-prompt data), per AI model (ChatGPT, Google AI Overviews, AI Mode…) and per topic \u00d7 AI model (from Peec AI\u2019s topic \u00d7 platform report).',
+  inputs: ['peec_prompt_brand_daily', 'peec_prompts', 'peec_brands', 'peec_brand_daily', 'peec_channels', 'peec_topic_channel_brand_daily'],
+  fn: (pb, prompts, brands, bd, channels, tcb) => {
     if (!PEEC.live(pb)) return [];
     const W = PEEC.win(SEO.period(dash.params()));
     const bn = new Map(brands.map((b) => [b.brand_id, b])), pm = new Map(prompts.map((p) => [p.prompt_id, p]));
-    const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-    const G = new Map(); // key → { group, topic, tag, vt, brands: Map }
-    const bucket = (group, topic, tag) => { const k = group + '|' + topic + '|' + tag; if (!G.has(k)) G.set(k, { group, topic, tag, vt: 0, b: new Map() }); return G.get(k); };
-    for (const r of pb) {
-      if (!W.cur(r.date)) continue; const p = pm.get(r.prompt_id); if (!p) continue;
-      const topic = p.topic || ''; const tags = String(p.tags || '').split(' | ').filter(Boolean).map(cap);
-      const isOwn = (bn.get(r.brand_id) || {}).is_own === 'yes';
-      const targets = []; if (topic) targets.push(bucket('topic', topic, ''));
-      for (const t of tags) { targets.push(bucket('tag', '', t)); if (topic) targets.push(bucket('cell', topic, t)); }
-      for (const g of targets) { if (isOwn) g.vt += +r.vt || 0; g.b.set(r.brand_id, PEEC.add(g.b.get(r.brand_id) || {}, r)); }
-    }
+    const cn = new Map(channels.map((c) => [c.channel_id, c.platform || c.channel_id]));
+    const G = new Map(); // key → { group, topic, model, vt, b: Map }
+    const bucket = (group, topic, model) => { const k = group + '|' + topic + '|' + model; if (!G.has(k)) G.set(k, { group, topic, model, vt: 0, vtMax: 0, b: new Map() }); return G.get(k); };
+    const put = (g, r) => { if ((bn.get(r.brand_id) || {}).is_own === 'yes') g.vt += +r.vt || 0; g.b.set(r.brand_id, PEEC.add(g.b.get(r.brand_id) || {}, r)); };
+    for (const r of pb) { if (!W.cur(r.date)) continue; const p = pm.get(r.prompt_id); if (p && p.topic) put(bucket('topic', p.topic, ''), r); }
+    for (const r of bd || []) { if (W.cur(r.date) && r.channel_id) put(bucket('model', '', cn.get(r.channel_id) || r.channel_id), r); }
+    for (const r of tcb || []) { if (W.cur(r.date) && r.topic && r.channel_id) put(bucket('cell', r.topic, cn.get(r.channel_id) || r.channel_id), r); }
     const out = [];
     for (const g of G.values()) {
       const totMc = d3.sum([...g.b.values()], (o) => o.mc || 0);
+      // Answers in the group: your brand's sample size (every brand of a group shares it); the largest one if your brand has no row.
+      const vt = g.vt || d3.max([...g.b.values()], (o) => o.vt || 0) || 0;
       for (const [b, o] of g.b) {
         const B = bn.get(b) || {};
-        out.push({ group: g.group, topic: g.topic, tag: g.tag, brand: B.brand || b, is_own: B.is_own || 'no',
-          visibility_pct: g.vt ? SEO.r1(((o.vc || 0) / g.vt) * 100) : null, share_of_voice_pct: totMc ? SEO.r1(((o.mc || 0) / totMc) * 100) : null,
+        out.push({ group: g.group, topic: g.topic, model: g.model, brand: B.brand || b, is_own: B.is_own || 'no',
+          visibility_pct: vt ? SEO.r1(((o.vc || 0) / vt) * 100) : null, share_of_voice_pct: totMc ? SEO.r1(((o.mc || 0) / totMc) * 100) : null,
           avg_position: PEEC.r1(PEEC.pos(o)), sentiment: o.sc ? Math.round(PEEC.sent(o)) : null, mentions: o.mc || 0 });
       }
     }

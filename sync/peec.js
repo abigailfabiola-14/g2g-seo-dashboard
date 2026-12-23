@@ -7,6 +7,7 @@
 //   peec_prompt_brand_daily.csv   prompt × brand × day           (own brand always; competitors when mentioned)
 //   peec_own_citations_daily.csv  prompt × platform × own URL × day (citations / retrievals of g2g.com pages)
 //   peec_prompt_channel_own_daily.csv    prompt × AI platform × day, your brand only (visibility, mentions)
+//   peec_topic_channel_brand_daily.csv   topic × AI platform × brand × day (Performance matrix: topics × AI models)
 //   peec_competitor_citations_daily.csv  prompt × AI platform × competitor × day (citations of competitor domains)
 const L = require('./lib');
 
@@ -98,6 +99,7 @@ const MCP_MAP = {
   '/reports/brands': ['get_brand_report', (r) => {
     const has = (k) => r[k] != null && r[k] !== '';
     return { brand: { id: r.brand_id ?? id(r.brand), name: r.brand_name ?? (r.brand && r.brand.name) }, date: r.date, prompt: { id: r.prompt_id ?? id(r.prompt) }, model_channel: { id: r.model_channel_id ?? id(r.model_channel) },
+      topic: { id: r.topic_id ?? id(r.topic), name: r.topic_name ?? (r.topic && r.topic.name) },
       mention_count: r.mention_count,
       // Raw counts when the tool gives them; otherwise each row's ratio counts once (an unweighted average across days).
       visibility_count: has('visibility_count') ? r.visibility_count : has('visibility') ? +r.visibility : 0, visibility_total: has('visibility_total') ? r.visibility_total : has('visibility') ? 1 : 0,
@@ -229,6 +231,15 @@ async function run({ full } = {}) {
     n5 = mergeLong('peec_prompt_channel_own_daily.csv', ['date', 'prompt_id', 'channel_id', 'vc', 'vt', 'mc'],
       b3.filter((r) => r.brand && ownIds.has(r.brand.id) && r.date && r.prompt).map((r) => ({ date: String(r.date).slice(0, 10), prompt_id: r.prompt.id, channel_id: (r.model_channel || r.model || {}).id || '', vc: num(r.visibility_count), vt: num(r.visibility_total), mc: num(r.mention_count) })), from, S.start);
   }
+  // Every brand per topic and AI platform (Performance matrix: topics × AI models). Its own start, so adding this
+  // file doesn't force the other reports to download again.
+  const TCB = 'peec_topic_channel_brand_daily.csv';
+  let tFrom = from;
+  if (!full) { const t = L.readSynced(TCB); const lines = t ? t.trimEnd().split('\n') : []; if (lines.length < 2) tFrom = S.start; else { const last = lines[lines.length - 1].slice(0, 10); if (/^\d{4}-/.test(last)) tFrom = [from, L.addDays(last, -(S.refresh - 1))].sort()[0]; if (tFrom < S.start) tFrom = S.start; } }
+  const b4 = await all(S, 'POST', '/reports/brands', { start_date: tFrom, end_date: S.end, dimensions: ['date', 'topic_id', 'model_channel_id'] });
+  const n6 = mergeLong(TCB, ['date', 'topic', 'channel_id', 'brand_id'].concat(MC),
+    b4.filter((r) => r.brand && r.date && r.topic && (r.topic.id || r.topic.name) && (ownIds.has(r.brand.id) || +r.mention_count > 0 || +r.visibility_count > 0))
+      .map((r) => ({ date: String(r.date).slice(0, 10), topic: topicName.get(r.topic.id) || r.topic.name || r.topic.id, channel_id: (r.model_channel || r.model || {}).id || '', brand_id: r.brand.id, ...M(r) })), tFrom, S.start);
   let n3 = 0, n4 = 0;
   if (ownDomains.length) {
     const doms = [...new Set(ownDomains.flatMap((d) => [d, 'www.' + d]))];
@@ -247,7 +258,7 @@ async function run({ full } = {}) {
     n4 = mergeLong('peec_competitor_citations_daily.csv', ['date', 'prompt_id', 'channel_id', 'brand_id', 'citations'],
       [...agg].map(([k, v]) => { const [date, prompt_id, channel_id, brand_id] = k.split('|'); return { date, prompt_id, channel_id, brand_id, citations: v }; }), from, S.start);
   } else mergeLong('peec_competitor_citations_daily.csv', ['date', 'prompt_id', 'channel_id', 'brand_id', 'citations'], [], from, S.start);
-  L.log('Peec AI rows kept: brands', n1, '· prompts', n2, '· G2G by prompt+platform', n5, '· own citations', n3, '· competitor citations', n4);
+  L.log('Peec AI rows kept: brands', n1, '· prompts', n2, '· G2G by prompt+platform', n5, '· topic+platform', n6, '· own citations', n3, '· competitor citations', n4);
   return { start: S.start, end: S.end, project: S.project || '(from key)', brands: brands.length, prompts: prompts.length };
 }
 

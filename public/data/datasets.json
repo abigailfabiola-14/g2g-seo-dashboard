@@ -216,6 +216,10 @@
       "file": "peec_prompt_channel_own_daily.csv",
       "format": "csv"
     },
+    "peec_topic_channel_brand_daily": {
+      "file": "peec_topic_channel_brand_daily.csv",
+      "format": "csv"
+    },
     "action_edits": {
       "kind": "store",
       "path": "data/team/action_edits"

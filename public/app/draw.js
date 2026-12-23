@@ -974,19 +974,19 @@ btnGroup('#tr-group', 'data-g', (v) => { S.trGroup = v; dash.draw('tr-head'); da
 document.querySelectorAll('#pm-swap').forEach((b) => b.addEventListener('click', () => { S.pmSwap = !S.pmSwap; S.pmOff.clear(); dash.draw('pm-head'); dash.draw('pm-body'); }));
 const pmAxes = (rows) => {
   const own = rows.filter((r) => r.group === 'cell' && r.is_own === 'yes');
-  const topics = [...new Set(own.map((r) => r.topic))], tags = [...new Set(own.map((r) => r.tag))].sort();
-  return { own, rowsAx: S.pmSwap ? tags : topics, colsAx: S.pmSwap ? topics : tags, rowKey: S.pmSwap ? 'tag' : 'topic', colKey: S.pmSwap ? 'topic' : 'tag' };
+  const topics = [...new Set(own.map((r) => r.topic))], models = [...new Set(own.map((r) => r.model))].sort();
+  return { own, rowsAx: S.pmSwap ? models : topics, colsAx: S.pmSwap ? topics : models, rowKey: S.pmSwap ? 'model' : 'topic', colKey: S.pmSwap ? 'topic' : 'model' };
 };
 dash.draw('pm-head', (thead) => {
   const d = dash.data('ai_topic_metrics'); const A = d.status === 'ok' ? pmAxes(d.data) : { colsAx: [] };
-  document.querySelectorAll('#pm-cols').forEach((h) => { if (A.colsAx.length) checklist(h, S.pmSwap ? 'Topics' : 'Tags', A.colsAx, S.pmOff, () => { dash.draw('pm-head'); dash.draw('pm-body'); }); else h.replaceChildren(); });
-  const tr = el('tr'); tr.append(el('th', null, S.pmSwap ? 'Tags' : 'Topics'));
+  document.querySelectorAll('#pm-cols').forEach((h) => { if (A.colsAx.length) checklist(h, S.pmSwap ? 'Topics' : 'AI models', A.colsAx, S.pmOff, () => { dash.draw('pm-head'); dash.draw('pm-body'); }); else h.replaceChildren(); });
+  const tr = el('tr'); tr.append(el('th', null, S.pmSwap ? 'AI models' : 'Topics'));
   A.colsAx.filter((c) => !S.pmOff.has(c)).forEach((c) => { const th = el('th', 'n', c); th.style.textAlign = 'center'; tr.append(th); });
   thead.replaceChildren(tr);
 });
 dash.draw('pm-body', (tb) => {
   const d = dash.data('ai_topic_metrics'); if (statusMsg(tb, d, 6)) return;
-  if (!d.data.length) { tb.replaceChildren(); const tr = el('tr'); const td = el('td', 'g-flat', 'Connect Peec AI to see the topic × tag matrix.'); td.colSpan = 6; tr.append(td); tb.append(tr); return; }
+  if (!d.data.length) { tb.replaceChildren(); const tr = el('tr'); const td = el('td', 'g-flat', 'Connect Peec AI to see the topic × AI model matrix.'); td.colSpan = 6; tr.append(td); tb.append(tr); return; }
   const f = S.pmMetric, cfg = PM[f]; const A = pmAxes(d.data); const cols = A.colsAx.filter((c) => !S.pmOff.has(c));
   const val = new Map(A.own.map((r) => [r[A.rowKey] + '|' + r[A.colKey], r[f]]));
   const vals = [...val.values()].filter((v) => v != null); const lo = d3.min(vals), hi = d3.max(vals);
@@ -1009,12 +1009,12 @@ dash.draw('pm-body', (tb) => {
 });
 const trRows = (data) => {
   const f = S.trMetric, cfg = PM[f]; const rows = data.filter((r) => r.group === S.trGroup && r[f] != null && (f === 'avg_position' || f === 'sentiment' ? r.mentions > 0 : r[f] > 0));
-  const by = d3.group(rows, (r) => (S.trGroup === 'topic' ? r.topic : r.tag));
+  const by = d3.group(rows, (r) => (S.trGroup === 'topic' ? r.topic : r.model));
   return [...by].map(([k, list]) => [k, list.sort((a, b) => (cfg.better === 'low' ? a[f] - b[f] : b[f] - a[f]))]).sort((a, b) => a[0].localeCompare(b[0]));
 };
 dash.draw('tr-head', (thead) => {
   const d = dash.data('ai_topic_metrics'); const n = d.status === 'ok' ? d3.max(trRows(d.data), (x) => x[1].length) || 0 : 0;
-  const tr = el('tr'); tr.append(el('th', null, S.trGroup === 'topic' ? 'Topics' : 'Tags'));
+  const tr = el('tr'); tr.append(el('th', null, S.trGroup === 'topic' ? 'Topics' : 'AI models'));
   for (let i = 1; i <= n; i++) { const th = el('th', 'n', '#' + i); th.style.textAlign = 'center'; tr.append(th); }
   thead.replaceChildren(tr);
 });
@@ -1047,14 +1047,18 @@ dash.draw('bp-note', (p) => {
   const d = dash.data('ai_src_brand_prompts'); const all = d.status === 'ok' && d.data.length && d.data[0].all_prompts === 'yes';
   p.textContent = all ? 'None of the ' + d.data.length + ' tracked Peec AI prompts mentions G2G (they are all non-branded), so every tracked prompt is shown. Add branded prompts in Peec AI, or name a tag in PEEC_BRAND_PROMPT_TAG, to see brand prompts only.' : '';
 });
+S.bpOff = new Set();
 dash.draw('ai-bp', (tb) => {
   const d = dash.data('ai_brand_prompts'); if (statusMsg(tb, d, 10)) return;
-  const rows = S.bpView === 'gaps' ? d.data.filter((r) => r.opportunity_rank < 5) : d.data;
+  const th = tb.closest('table') && tb.closest('table').querySelector('th[data-field="prompt_type"]');
+  const topics = [...new Set(d.data.map((r) => r.prompt_type || ''))].sort();
+  if (th) checklist(th, 'Topic', topics, S.bpOff, () => dash.draw('ai-bp'));
+  const rows = (S.bpView === 'gaps' ? d.data.filter((r) => r.opportunity_rank < 5) : d.data).filter((r) => !S.bpOff.has(r.prompt_type || ''));
   fillTable(tb, sorted('ai-bp', rows), [{ f: 'prompt' }, { f: 'prompt_type' }, { f: 'top_platform' },
     { f: 'g2g_mentioned', render: (r, td) => td.append(pill(r.g2g_mentioned === 'yes' ? 'Yes' : 'No', r.g2g_mentioned === 'yes' ? 'g-good' : 'g-bad')) },
     { f: 'g2g_position', fmt: 'pos', n: 1 }, { f: 'visibility_pct', fmt: 'p1', n: 1 }, chgCell('visibility_change', 'up', 'pct'),
     { f: 'g2g_cited', render: (r, td) => td.append(pill(r.g2g_cited === 'yes' ? 'Yes' : 'No', r.g2g_cited === 'yes' ? 'g-good' : 'g-flat')) },
-    { f: 'top_brand' }, { f: 'opportunity', render: (r, td) => td.append(pill(r.opportunity, toneOf[r.opportunity_level])) }], { empty: 'No content gaps in the tracked brand prompts.' });
+    { f: 'top_brand' }, { f: 'opportunity', render: (r, td) => td.append(pill(r.opportunity, toneOf[r.opportunity_level])) }], { empty: S.bpOff.size ? 'No brand prompts for the ticked topics.' : 'No content gaps in the tracked brand prompts.' });
 });
 
 // ================= 7b. Referral traffic & product position trend

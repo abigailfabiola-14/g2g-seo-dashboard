@@ -106,6 +106,9 @@ button[type="submit"].g-btn:hover,#bl-add-btn:hover{background:color-mix(in srgb
 th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0}
 .g-ck-btn::after{content:'▾';font-size:10px;opacity:.7}
 .g-ck-btn.g-ck-on{text-decoration:underline}
+th .g-ck-btn{padding:2px 8px;margin:-3px 0;border:1px solid var(--g2g-border);border-radius:6px;background:var(--g2g-input)}
+th .g-ck-btn:hover{border-color:var(--g2g-text-3)}
+th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(--g2g-text)}
 .g-ck-pop{position:fixed;z-index:1000;min-width:220px;max-height:320px;overflow:auto;background:var(--cds-surface-popover);color:var(--color-fg);border:1px solid var(--color-border-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px;font-weight:400;text-align:left;white-space:nowrap}
 .g-ck-pop label{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:14px}
 .g-ck-pop input[type="checkbox"]{accent-color:var(--color-accent)}
@@ -429,7 +432,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
     </div>
     <div class="g-card" id="ai-perf-matrix" data-embeddable>
       <div class="g-card-head">
-        <div><h3 class="g-h3">Performance matrix · Peec AI</h3><p class="g-purpose">G2G by topic and prompt tag in the selected period. Darker cells are stronger; for position, lower (named earlier) is stronger. A prompt with several tags counts under each.</p></div>
+        <div><h3 class="g-h3">Performance matrix · Peec AI</h3><p class="g-purpose">G2G by topic and AI model in the selected period. Darker cells are stronger; for position, lower (named earlier) is stronger.</p></div>
         <div class="g-btn-row">
           <div class="g-btn-row" id="pm-metric" role="group" aria-label="Matrix metric">
             <button type="button" class="g-btn g-on" data-m="share_of_voice_pct">SoV</button>
@@ -448,7 +451,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
     </div>
     <div class="g-card" id="ai-top-rankings" data-embeddable>
       <div class="g-card-head">
-        <div><h3 class="g-h3">Top rankings · Peec AI</h3><p class="g-purpose">Leading brands per topic or tag in the selected period, best first. Hover a brand for its value.</p></div>
+        <div><h3 class="g-h3">Top rankings · Peec AI</h3><p class="g-purpose">Leading brands per topic or AI model in the selected period, best first. Hover a brand for its value.</p></div>
         <div class="g-btn-row">
           <div class="g-btn-row" id="tr-metric" role="group" aria-label="Ranking metric">
             <button type="button" class="g-btn g-on" data-m="share_of_voice_pct">SoV</button>
@@ -458,7 +461,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
           </div>
           <div class="g-btn-row" id="tr-group" role="group" aria-label="Rows">
             <button type="button" class="g-btn g-on" data-g="topic">By topics</button>
-            <button type="button" class="g-btn" data-g="tag">By tags</button>
+            <button type="button" class="g-btn" data-g="model">By AI model</button>
           </div>
         </div>
       </div>
@@ -825,7 +828,7 @@ th .g-ck-btn{font:inherit;font-weight:inherit;color:inherit;background:none;bord
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261223i"></script>
-<script src="app/start.js?v=20261223i"></script>
+<script src="app/runtime.js?v=20261223j"></script>
+<script src="app/start.js?v=20261223j"></script>
 </body>
 </html>
