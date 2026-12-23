@@ -145,9 +145,15 @@ async function ogFocus(B, W, products) {
     if ((r.impressions || 0) > o.topImp) { o.topImp = r.impressions || 0; o.top = r.keys[1].replace(/^https?:\/\/[^/]+/i, ''); }
     stats[i].set(k, o);
   }
+  // Brand searches ("offgamers itunes", "off gamers") are left out unless the product itself is the OffGamers card.
+  const BRAND = new RegExp(L.env('OFFGAMERS_BRAND_REGEX', 'off\\s*-?\\s*gamers?|offgamer|\\bog\\b'), 'i');
   return products.map((p) => {
-    let best = null;
-    for (const [k, o] of stats[1]) if (k.startsWith(p.path + '\u0001') && (!best || o.imp > best.o.imp || (o.imp === best.o.imp && o.clk > best.o.clk))) best = { q: k.split('\u0001')[1], o };
+    let best = null; const ownBrand = BRAND.test(p.product);
+    for (const [k, o] of stats[1]) {
+      if (!k.startsWith(p.path + '\u0001')) continue; const q = k.split('\u0001')[1];
+      if (!ownBrand && BRAND.test(q)) continue;
+      if (!best || o.imp > best.o.imp || (o.imp === best.o.imp && o.clk > best.o.clk)) best = { q, o };
+    }
     const prev = best ? stats[0].get(p.path + '\u0001' + best.q) : null;
     const r1 = (v) => Math.round(v * 10) / 10;
     return { brand: B.name, service: p.category, product: p.product, tier: p.tier, landing_url: p.path, focus_keyword: best ? best.q : '', us_rank: best && best.o.imp ? r1(best.o.pos / best.o.imp) : null,

@@ -153,7 +153,7 @@ const REPORTS_DIR = path.join(STORAGE_DIR, 'reports');
 const REPORTS_INDEX = path.join(REPORTS_DIR, 'index.json');
 const SLUG = /^[a-z0-9][a-z0-9-]{0,60}$/;
 const readReports = () => { try { return JSON.parse(fs.readFileSync(REPORTS_INDEX, 'utf8')); } catch (e) { return []; } };
-const REPORT_CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const REPORT_CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 // The page is built by the dashboard; scripts, event handlers and javascript: links are removed anyway before it is published.
 const sanitize = (html) => String(html)
   .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '').replace(/<script\b[^>]*>/gi, '')
@@ -165,7 +165,7 @@ function servePublicReport(req, res, slug) {
   const file = path.join(REPORTS_DIR, slug + '.html');
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, 'Report not found', { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Security-Policy': REPORT_CSP, 'X-Frame-Options': 'DENY', 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow' });
+    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Security-Policy': REPORT_CSP, 'X-Frame-Options': 'SAMEORIGIN', 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow' });
     res.end(buf);
   });
 }

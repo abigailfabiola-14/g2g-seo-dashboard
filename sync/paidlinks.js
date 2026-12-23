@@ -77,6 +77,7 @@ function parse(values) {
 async function run() {
   if (/\/d\/e\//.test(raw())) throw new Error('PAID_BACKLINK_SHEET_ID is a "Publish to web" link (…/d/e/2PACX…). Use the link from the address bar while the sheet is open (…/spreadsheets/d/<ID>/edit).');
   const id = sheetId();
+  if (/^\d{1,12}$/.test(id)) throw new Error('PAID_BACKLINK_SHEET_ID is "' + id + '", which is a tab number (gid), not the sheet ID. Set it to the sheet link, e.g. https://docs.google.com/spreadsheets/d/<long ID>/edit?gid=' + id + ' — or just the long ID between /d/ and /edit.');
   let who = 'the signed-in Google account'; try { const l = require('./google').savedLogin(); if (l && l.email) who = l.email; } catch (e) { /* service account */ }
   let meta;
   try { meta = await getJSON('https://sheets.googleapis.com/v4/spreadsheets/' + id + '?fields=sheets.properties(sheetId,title)', SCOPE); }

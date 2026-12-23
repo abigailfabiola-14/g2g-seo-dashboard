@@ -47,6 +47,13 @@ dash.draw('cmp-label', (node) => {
   node.textContent = P.cmp === 'yoy' ? 'vs same period last year (' + cmpRange(P) + ')' : P.cmp === 'mom' ? 'vs same dates last month (' + cmpRange(P) + ')' : 'vs ' + cmpRange(P);
 });
 dash.draw('cmp-short', (node) => { node.textContent = SEO.CMP_NAME[SEO.period(dash.params()).cmp]; });
+// Compact comparison headers: "Clicks · Prev." and "Δ" for the previous period; MoM / YoY keep their name ("Δ MoM", "Movement YoY").
+dash.draw('cmp-th', (node) => {
+  const c = SEO.period(dash.params()).cmp, k = node.dataset.kind, nm = SEO.CMP_NAME[c] || '';
+  if (k === 'value') node.textContent = node.dataset.base + ' · ' + (c === 'prev' ? 'Prev.' : nm);
+  else if (c === 'prev' || c === 'none') node.textContent = 'Δ';
+  else node.textContent = (k === 'movement' ? 'Movement ' : 'Δ ') + nm;
+});
 dash.draw('cmp-desc', (node) => {
   const P = SEO.period(dash.params());
   node.textContent = P.cmp === 'none' ? 'none' : { prev: 'previous period', mom: 'month over month', yoy: 'year over year' }[P.cmp] + ' (' + cmpRange(P) + ')';
@@ -928,8 +935,8 @@ dash.draw('wk-kpis', (host) => {
   host.replaceChildren(...rows.map((r) => {
     const card = el('div', 'g-card wk-kpi'); card.append(el('span', 'g-kpi-l', r.brand + '-' + r.market));
     const chg = (v) => { const s = el('span', 'g-chg ' + SEO.tone(v, 'up'), v == null ? '—' : SEO.fmt(v, 'pct') + ' WoW'); return s; };
-    const a = el('div'); a.append(el('div', 'g-kpi-v', r.clicks == null ? '—' : SEO.short(r.clicks)), chg(r.clicks_wow_pct)); a.title = 'GSC organic clicks, ' + r.market;
-    const b = el('div'); b.append(el('div', 'wk-rev', r.revenue == null ? '—' : SEO.fmt(r.revenue, 'usdshort')), chg(r.revenue_wow_pct)); b.title = 'GA4 organic revenue, ' + r.market;
+    const a = el('div'); a.append(el('span', 'wk-mlab', 'Organic clicks · GSC'), el('div', 'g-kpi-v', r.clicks == null ? '—' : SEO.short(r.clicks)), chg(r.clicks_wow_pct)); a.title = 'Google Search Console organic clicks from ' + r.market;
+    const b = el('div', 'wk-revbox'); b.append(el('span', 'wk-mlab', 'Organic revenue · GA4'), el('div', 'wk-rev', r.revenue == null ? '—' : SEO.fmt(r.revenue, 'usdshort')), chg(r.revenue_wow_pct)); b.title = 'GA4 revenue from Organic Search sessions in ' + r.market;
     card.append(a, b); return card;
   }));
 });
@@ -1229,15 +1236,28 @@ dash.draw('te-audit', (tb) => {
 function wkMsg(text, ok) { document.querySelectorAll('#wk-msg').forEach((m) => { m.hidden = !text; m.replaceChildren(); if (!text) return; if (typeof text === 'string') m.textContent = text; else m.append(text); m.classList.toggle('g-msg-ok', !!ok); }); }
 async function wkLoadReports() {
   try { const r = await fetch('api/reports', { cache: 'no-store' }); S.wkReports = r.ok ? (await r.json()).reports : []; } catch (e) { S.wkReports = []; }
-  document.querySelectorAll('#wk-published').forEach((x) => { x.hidden = !S.wkReports.length; });
+  document.querySelectorAll('#wk-published').forEach((x) => { x.hidden = false; });
   dash.draw('wk-published'); dash.draw('wk-pub-count');
 }
-dash.draw('wk-pub-count', (n) => { n.textContent = S.wkReports && S.wkReports.length ? '· ' + S.wkReports.length + (S.wkReports.length === 1 ? ' report' : ' reports') : ''; });
+dash.draw('wk-pub-count', (n) => { const k = (S.wkReports || []).length; n.textContent = '· ' + k + (k === 1 ? ' snapshot' : ' snapshots'); });
+// Download PDF of a published report: print it from a hidden same-origin frame ("Save as PDF" in the print dialog).
+function wkPrintReport(slug, btn) {
+  document.querySelectorAll('iframe.wk-print-frame').forEach((f) => f.remove());
+  const f = document.createElement('iframe'); f.className = 'wk-print-frame'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:1200px;height:800px;border:0;opacity:0;pointer-events:none';
+  if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
+  f.onload = () => { setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open('reports/' + slug, '_blank', 'noopener'); } if (btn) { btn.disabled = false; btn.textContent = 'Download PDF'; } }, 600); };
+  f.src = 'reports/' + slug; document.body.append(f);
+}
 dash.draw('wk-published', (host) => {
   const list = S.wkReports || []; host.replaceChildren();
+  if (!list.length) { host.append(el('p', 'g-purpose', 'No reports published yet. Use Create Report Page to publish this week.')); return; }
   for (const r of list) {
-    const row = el('div', 'wk-pub'); const l = el('div'); l.append(el('b', null, r.title)); l.append(el('small', null, '/reports/' + r.slug + ' · published ' + new Date(r.published_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })));
+    const row = el('div', 'wk-pub'); const l = el('div');
+    const t = el('div', 'wk-pub-t'); t.append(el('span', 'g-pill wk-badge', 'Snapshot'), el('b', null, r.title)); l.append(t);
+    l.append(el('small', null, '/reports/' + r.slug + ' · published ' + new Date(r.published_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })));
     const act = el('div', 'g-btn-row'); const a = el('a', 'g-btn', 'Open'); a.href = 'reports/' + r.slug; a.target = '_blank'; a.rel = 'noopener';
+    const dl = el('button', 'g-btn', 'Download PDF'); dl.type = 'button'; dl.addEventListener('click', () => wkPrintReport(r.slug, dl)); act.append(dl);
     const del = el('button', 'g-btn', 'Delete'); del.type = 'button'; let armed = false;
     del.addEventListener('click', async () => {
       if (!armed) { armed = true; del.textContent = 'Click again to delete'; setTimeout(() => { armed = false; del.textContent = 'Delete'; }, 4000); return; }
