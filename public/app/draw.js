@@ -933,7 +933,8 @@ const BM = { visibility_pct: { fmt: 'p1', better: 'high' }, sentiment: { fmt: 'n
 document.querySelectorAll('#bm-metric [data-bm]').forEach((b) => b.addEventListener('click', () => {
   S.bmMetric = b.dataset.bm; document.querySelectorAll('#bm-metric [data-bm]').forEach((x) => x.classList.toggle('g-on', x === b)); dash.draw('bm-body');
 }));
-const bmModels = (rows) => [...new Set(rows.map((r) => r.model))];
+// Same A–Z order as the Performance matrix columns.
+const bmModels = (rows) => [...new Set(rows.map((r) => r.model))].sort();
 dash.draw('bm-head', (thead) => {
   const d = dash.data('ai_src_brand_matrix'); const models = d.status === 'ok' ? bmModels(d.data) : [];
   const tr = el('tr'); tr.append(el('th', null, 'Brand'));

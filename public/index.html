@@ -193,6 +193,10 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 .g-defs dt{color:var(--color-fg);font-weight:var(--cds-font-weight-medium)}
 .g-defs dd{margin:0}
 .g-matrix td.g-cell{text-align:center;min-width:72px}
+/* Even columns: the label column takes a fixed share, every value column the same width. */
+.g-matrix{table-layout:fixed;width:100%;min-width:560px}
+.g-matrix thead tr > :first-child{width:30%}
+.g-matrix td:first-child{overflow-wrap:anywhere}
 .g-matrix tr.g-me td:first-child{font-weight:600;box-shadow:inset 3px 0 0 var(--color-accent)}
 .g-t td .g-in,.g-t td .dash-select{font-size:var(--cds-font-size-caption);padding:3px 6px;width:100%;min-width:90px;box-sizing:border-box}
 .g-row-hl td{background:color-mix(in srgb,var(--color-warn) 9%,transparent)}
@@ -828,7 +832,7 @@ th .g-ck-btn.g-ck-on{text-decoration:none;border-color:var(--g2g-red);color:var(
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261223j"></script>
-<script src="app/start.js?v=20261223j"></script>
+<script src="app/runtime.js?v=20261223k"></script>
+<script src="app/start.js?v=20261223k"></script>
 </body>
 </html>
