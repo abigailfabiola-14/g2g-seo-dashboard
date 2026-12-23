@@ -254,13 +254,12 @@ dash.calc('ai_src_brand_prompts', {
 // ---------- 2. Keypages
 dash.calc('keypages_table', {
   title: 'Category landing pages vs comparison',
-  description: 'Every /categories/ URL in GSC except /offer/ pages (plus every tier-list URL): tier from the tier list, GSC clicks and impressions, and average position = mean of its tier-list Main Keywords (each keyword: DataForSEO rank, or GSC position while DataForSEO has no checks for it), for the selected and comparison periods; position_source says which; filtered by the Keypages URL and Tier filters; movement = comparison − current position; status Improving at +5% clicks or more, Declining at -5% or less.',
+  description: 'Every /categories/ URL in GSC except /offer/ pages (plus every tier-list URL): tier from the tier list, GSC clicks and impressions, and average position = the page’s GSC average position over all its queries (impression-weighted), for the selected and comparison periods; position_source says which; filtered by the Keypages URL and Tier filters; movement = comparison − current position; status Improving at +5% clicks or more, Declining at -5% or less.',
   inputs: ['gsc_page_daily', 'main_keyword_assignments', 'dataforseo_rank_daily', 'gsc_query_page_daily'],
   fn: (gsc_page_daily, main_keyword_assignments, dataforseo_rank_daily, gsc_query_page_daily) => {
     const p = dash.params(); const P = SEO.period(p);
     const kws = d3.group(main_keyword_assignments, (m) => m.landing_page);
     const pg = SEO.aggPages(gsc_page_daily, P);
-    const ranks = SEO.aggRanks(dataforseo_rank_daily, P), gp = SEO.aggPairs(gsc_query_page_daily, P);
     const urls = new Set([...pg.keys()].filter((u) => u.startsWith('/categories/') && !u.includes('/offer/')).concat([...kws.keys()]));
     const out = [];
     for (const u of urls) {
@@ -268,10 +267,9 @@ dash.calc('keypages_table', {
       const list = kws.get(u) || [];
       if (p.kp_tier && (p.kp_tier === 'none' ? list.length : !list.length || list[0].tier !== p.kp_tier)) continue;
       const a = pg.get(u) || { c: 0, p: 0, ci: 0, pi: 0 }; const ch = SEO.pct(a.c, a.p);
-      const rk = list.map((m) => { const k = m.main_keyword + '\u0001' + u; return SEO.blendPos(ranks.get(k), gp.get(k)); });
-      const cur = rk.filter((r) => r.pos != null), prv = rk.filter((r) => r.ppos != null);
-      const pos = cur.length ? SEO.r1(d3.mean(cur, (r) => r.pos)) : null, ppos = prv.length ? SEO.r1(d3.mean(prv, (r) => r.ppos)) : null;
-      out.push({ landing_page: u, position_source: SEO.srcLabel(cur.map((r) => r.pos_src)), prev_position_source: SEO.srcLabel(prv.map((r) => r.ppos_src)), tier: list.length ? list[0].tier || null : null, product: list.length ? list[0].product || '' : '', clicks: a.c, prev_clicks: a.p, change_pct: ch, impressions: a.ci, prev_impressions: a.pi, impressions_change_pct: SEO.pct(a.ci, a.pi), avg_position: pos, prev_position: ppos, movement: pos != null && ppos != null ? SEO.r1(ppos - pos) : null, main_keywords: list.length, status: ch == null ? (a.c ? 'New' : '—') : ch >= 5 ? 'Improving' : ch <= -5 ? 'Declining' : 'Stable' });
+      // The page's own average position: GSC, impression-weighted over every query it ranks for.
+      const pos = a.pos ?? null, ppos = a.ppos ?? null;
+      out.push({ landing_page: u, position_source: '', prev_position_source: '', tier: list.length ? list[0].tier || null : null, product: list.length ? list[0].product || '' : '', clicks: a.c, prev_clicks: a.p, change_pct: ch, impressions: a.ci, prev_impressions: a.pi, impressions_change_pct: SEO.pct(a.ci, a.pi), avg_position: pos, prev_position: ppos, movement: pos != null && ppos != null ? SEO.r1(ppos - pos) : null, main_keywords: list.length, status: ch == null ? (a.c ? 'New' : '—') : ch >= 5 ? 'Improving' : ch <= -5 ? 'Declining' : 'Stable' });
     }
     return out;
   },
@@ -294,9 +292,9 @@ dash.calc('keypages_keywords', {
 });
 dash.calc('keypages_daily', {
   title: 'Daily clicks, impressions and average position for the selected landing page or filtered group',
-  description: 'Sum of daily GSC clicks and impressions over the selected landing page, or over every /categories/ page (except /offer/) that passes the Keypages URL and Tier filters, with the comparison period. Average position per day = mean over those pages’ tier-list Main Keywords of the DataForSEO rank that day, or the keyword’s GSC position that day when DataForSEO did not check it; for pages without Main Keywords, the impression-weighted GSC page position.',
-  inputs: ['gsc_page_daily', 'main_keyword_assignments', 'dataforseo_rank_daily', 'gsc_query_page_daily'],
-  fn: (gsc_page_daily, main_keyword_assignments, dataforseo_rank_daily, gsc_query_page_daily) => {
+  description: 'Sum of daily GSC clicks and impressions over the selected landing page, or over every /categories/ page (except /offer/) that passes the Keypages URL and Tier filters, with the comparison period. Average position per day = the GSC average position of those pages, impression-weighted.',
+  inputs: ['gsc_page_daily', 'main_keyword_assignments'],
+  fn: (gsc_page_daily, main_keyword_assignments) => {
     const p = dash.params(); const P = SEO.period(p);
     const tier = new Map(main_keyword_assignments.map((m) => [m.landing_page, m.tier]));
     const okTier = (u) => !p.kp_tier || (p.kp_tier === 'none' ? !tier.has(u) : tier.get(u) === p.kp_tier);
@@ -309,19 +307,8 @@ dash.calc('keypages_daily', {
       if (x.position != null && x.impressions > 0) { o.ps += x.position * x.impressions; o.pw += x.impressions; }
       by.set(x.date, o);
     }
-    // Position: Main Keywords of the pages shown (DataForSEO rank, else GSC position that day).
-    const inRange = (dt) => (dt >= P.s && dt <= P.e) || (dt >= P.ps && dt <= P.pe);
-    const K = (q, u) => q + '\u0001' + u;
-    const mk = new Set(main_keyword_assignments.filter((m) => ok.get(m.landing_page)).map((m) => K(m.main_keyword, m.landing_page)));
-    const kd = new Map(); // date → Map(pair → position)
-    const put = (dt, k, v, override) => { let m = kd.get(dt); if (!m) { m = new Map(); kd.set(dt, m); } if (override || !m.has(k)) m.set(k, v); };
-    if (mk.size) {
-      for (const x of gsc_query_page_daily) if (inRange(x.date) && x.position != null && x.impressions > 0) { const k = K(x.query, x.landing_page); if (mk.has(k)) put(x.date, k, x.position, false); }
-      for (const x of dataforseo_rank_daily) if (x.rank != null && inRange(x.date)) { const k = K(x.keyword, x.landing_page); if (mk.has(k)) put(x.date, k, x.rank, true); }
-    }
-    for (const [dt, o] of by) {
-      const m = kd.get(dt);
-      o.position = mk.size ? (m && m.size ? Math.round(d3.mean([...m.values()]) * 100) / 100 : null) : o.pw ? Math.round((o.ps / o.pw) * 100) / 100 : null;
+    for (const o of by.values()) {
+      o.position = o.pw ? Math.round((o.ps / o.pw) * 100) / 100 : null; // page-level GSC position, like the table
     }
     return SEO.dailySeries(by, P, ['clicks', 'impressions', 'position']);
   },
@@ -337,19 +324,13 @@ dash.calc('keyword_table', {
     const vol = new Map(semrush_keyword_volume.map((x) => [x.keyword, +x.search_volume]));
     const ranks = SEO.aggRanks(dataforseo_rank_daily, P);
     const n = (v) => (v === '' || v == null || isNaN(+v) ? null : +v);
-    const vmin = n(p.kw_vmin), vmax = n(p.kw_vmax), pmin = n(p.kw_pmin), pmax = n(p.kw_pmax);
     const out = [];
     for (const [key, a] of SEO.aggPairs(gsc_query_page_daily, P)) {
       if (!(a.ci > 0)) continue;
       if (!SEO.test(a.query, p.kw_q, p.kw_mode || 'contains')) continue;
       if (!SEO.test(a.landing_page, p.kw_url, p.kw_url_mode || 'contains')) continue;
-      if (p.kw_page && a.landing_page !== p.kw_page) continue;
       const sv = vol.has(a.query) ? vol.get(a.query) : null;
-      if (vmin != null && (sv == null || sv < vmin)) continue;
-      if (vmax != null && (sv == null || sv > vmax)) continue;
       const r = SEO.blendPos(ranks.get(key), a); const pos = r.pos;
-      if (pmin != null && (pos == null || pos < pmin)) continue;
-      if (pmax != null && (pos == null || pos > pmax)) continue;
       const mov = r.mov; const tracked = ranks.has(key);
       out.push({ query: a.query, landing_page: a.landing_page, position_source: r.pos_src, prev_position_source: r.ppos_src, tracked: tracked ? 'yes' : 'no', search_volume: sv, impressions: a.ci, prev_impressions: a.pi, impressions_change_pct: SEO.pct(a.ci, a.pi), clicks: a.cc, prev_clicks: a.pc, clicks_change_pct: SEO.pct(a.cc, a.pc), avg_position: pos, prev_position: r.ppos ?? null, movement: mov, gsc_position: a.pos, status: mov == null ? (pos != null && r.ppos == null ? 'New' : '—') : mov >= 0.5 ? 'Improved' : mov <= -0.5 ? 'Declined' : 'No change' });
     }

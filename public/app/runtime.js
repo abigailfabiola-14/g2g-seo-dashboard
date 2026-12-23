@@ -126,7 +126,7 @@
   function showSync(st) {
     const live = Object.entries((st && st.sources) || {}).filter(([, v]) => v.status === 'ok' || v.status === 'partial' || v.end);
     const failed = Object.entries((st && st.sources) || {}).filter(([, v]) => v.status === 'error');
-    const el = document.querySelector('#dash-root .g-note');
+    const el = document.getElementById('sync-note'); // the header note was removed; kept for a page that adds one back
     if (!el || !live.length) return;
     const when = st.updated_at ? new Date(st.updated_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
     const liveKeys = live.map(([k]) => k);
