@@ -65,7 +65,7 @@ ${(() => { const rs = require('./sync/rank-sheet').state(); return rs && /^https
 <form method="post" action="/setup/google/sync"><input type="hidden" name="key" value="${esc(KEY)}"><input type="hidden" name="full" value="1"><button class="sec" type="submit" ${running ? 'disabled' : ''}>Full re-download</button></form>
 <a class="btn sec" href="/setup/google?key=${k}">Refresh</a></p>
 ${log ? `<pre>${esc(log)}</pre>` : ''}</div>
-<p class="muted">The daily sync is a Coolify Scheduled Task: <code>node sync/run-all.js</code>. <a href="/">Open the dashboard</a></p>`);
+<p class="muted">${AUTO.length ? 'The dashboard syncs itself every day at ' + esc(AUTO.join(', ')) + ' (' + esc(AUTO_TZ) + '), and once after a redeploy if the last sync is more than a day old. The Weekly Snapshot is left out: it updates only with Refresh data on its tab. Change the time with SYNC_DAILY_AT, or turn it off with SYNC_DAILY_AT=off.' : 'Automatic daily sync is off (SYNC_DAILY_AT=off).'} <a href="/">Open the dashboard</a></p>`);
 }
 function runSync(full) {
   if (running) return false;
@@ -74,6 +74,33 @@ function runSync(full) {
   running = spawn(process.execPath, [path.join(__dirname, 'sync', 'run-all.js')].concat(full ? ['--full'] : []), { cwd: __dirname, env: process.env, stdio: ['ignore', out, out] });
   running.on('exit', () => { running = null; try { fs.closeSync(out); } catch (e) { /* closed */ } });
   return true;
+}
+
+// Automatic daily sync, built in: no Coolify Scheduled Task needed.
+// SYNC_DAILY_AT = comma-separated HH:MM times (default 06:00), SYNC_TIMEZONE (default Asia/Jakarta); SYNC_DAILY_AT=off turns it off.
+const AUTO_RAW = String(process.env.SYNC_DAILY_AT || '06:00').trim();
+const AUTO = /^(off|no|false|0)$/i.test(AUTO_RAW) ? [] : AUTO_RAW.split(',').map((t) => t.trim().match(/^(\d{1,2}):(\d{2})$/)).filter(Boolean).map((m) => String(+m[1]).padStart(2, '0') + ':' + m[2]);
+const AUTO_TZ = process.env.SYNC_TIMEZONE || 'Asia/Jakarta';
+let autoLast = '';
+function localNow() {
+  try {
+    const f = new Intl.DateTimeFormat('en-CA', { timeZone: AUTO_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const p = Object.fromEntries(f.formatToParts(new Date()).map((x) => [x.type, x.value]));
+    return { day: p.year + '-' + p.month + '-' + p.day, hm: p.hour + ':' + p.minute };
+  } catch (e) { const d = new Date().toISOString(); return { day: d.slice(0, 10), hm: d.slice(11, 16) }; }
+}
+function lastSyncAt() { try { return Date.parse(JSON.parse(fs.readFileSync(path.join(L.OUT_DIR, '_sync.json'), 'utf8')).updated_at) || 0; } catch (e) { return 0; } }
+function autoRun(why) {
+  if (!G.authMode()) return; // nothing to sync until Google is connected
+  if (runSync(false)) console.log('[auto-sync] started (' + why + ')');
+}
+if (AUTO.length && process.env.NODE_ENV !== 'test') {
+  setInterval(() => {
+    const n = localNow(); const key = n.day + ' ' + n.hm;
+    if (AUTO.includes(n.hm) && autoLast !== key) { autoLast = key; autoRun('daily ' + n.hm + ' ' + AUTO_TZ); }
+  }, 20000).unref();
+  // After a redeploy: catch up if the last sync is more than a day old.
+  setTimeout(() => { if (Date.now() - lastSyncAt() > 24 * 3600 * 1000) autoRun('catch-up after start'); }, 90000).unref();
 }
 
 async function handle(req, res, url) {

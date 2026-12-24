@@ -4,45 +4,36 @@ const num = (v) => (v === '' || v == null ? null : +v);
 // ---------- 1. Overview
 dash.calc('kpi_overview', {
   title: 'Overview KPIs for the selected period',
-  description: 'Site GSC clicks, impressions and GA4 revenue summed over the selected and comparison periods; average position = mean position of the tier-list Main Keywords (DataForSEO rank, or GSC position for keywords DataForSEO has not checked yet); position change = comparison − current (positive = improved).',
-  inputs: ['site_daily', 'gsc_page_daily', 'gsc_query_page_daily', 'main_keyword_assignments', 'dataforseo_rank_daily'],
-  fn: (site_daily, gsc_page_daily, gsc_query_page_daily, main_keyword_assignments, dataforseo_rank_daily) => {
+  description: 'Site GSC clicks, impressions and GA4 revenue summed over the selected and comparison periods; average position = site-wide GSC average position (all queries and pages), weighted by each day’s impressions, the same figure as the chart; position change = comparison − current (positive = improved).',
+  inputs: ['site_daily'],
+  fn: (site_daily) => {
     const P = SEO.period(dash.params());
-    let c = 0, pc = 0, r = 0, pr = 0, im = 0, pim = 0, pos = 0, ppos = 0, n = 0, pn = 0;
+    let c = 0, pc = 0, r = 0, pr = 0, im = 0, pim = 0;
+    const pos = { s: 0, w: 0 }, ppos = { s: 0, w: 0 };
+    const addPos = (o, x) => { const p = +x.gsc_avg_position, w = +x.gsc_impressions; if (x.gsc_avg_position === '' || x.gsc_avg_position == null || !(p > 0)) return; const ww = w > 0 ? w : 1; o.s += p * ww; o.w += ww; };
     for (const x of site_daily) {
-      if (x.date >= P.s && x.date <= P.e) { c += +x.gsc_clicks; r += +x.ga4_organic_revenue; im += +x.gsc_impressions || 0; }
-      else if (x.date >= P.ps && x.date <= P.pe) { pc += +x.gsc_clicks; pr += +x.ga4_organic_revenue; pim += +x.gsc_impressions || 0; }
+      if (x.date >= P.s && x.date <= P.e) { c += +x.gsc_clicks; r += +x.ga4_organic_revenue; im += +x.gsc_impressions || 0; addPos(pos, x); }
+      else if (x.date >= P.ps && x.date <= P.pe) { pc += +x.gsc_clicks; pr += +x.ga4_organic_revenue; pim += +x.gsc_impressions || 0; addPos(ppos, x); }
     }
-    // Average position of the Main Keywords: DataForSEO, or GSC for keywords DataForSEO has no checks for yet.
-    const ranks = SEO.aggRanks(dataforseo_rank_daily, P), gp = SEO.aggPairs(gsc_query_page_daily, P); const srcs = [];
-    for (const m of main_keyword_assignments) {
-      const key = m.main_keyword + '\u0001' + m.landing_page; const b = SEO.blendPos(ranks.get(key), gp.get(key));
-      if (b.pos != null) { pos += b.pos; n++; srcs.push(b.pos_src); }
-      if (b.ppos != null) { ppos += b.ppos; pn++; }
-    }
-    const posSrc = SEO.srcLabel(srcs);
     const cp = SEO.pct(c, pc), rp = SEO.pct(r, pr);
-    const ap = n ? SEO.r2(pos / n) : null, app = pn ? SEO.r2(ppos / pn) : null;
+    const ap = pos.w ? SEO.r2(pos.s / pos.w) : null, app = ppos.w ? SEO.r2(ppos.s / ppos.w) : null;
     return [
       { key: 'clicks', metric: 'GSC Organic Clicks', current: c, previous: pc, change_pct: cp, change_abs_pct: cp == null ? null : Math.abs(cp) },
       { key: 'revenue', metric: 'GA4 Organic Revenue', current: r, previous: pr, change_pct: rp, change_abs_pct: rp == null ? null : Math.abs(rp) },
       { key: 'impressions', metric: 'GSC Impressions', current: im, previous: pim, change_pct: SEO.pct(im, pim), change_abs_pct: null },
-      { key: 'position', metric: 'Average Position (Main Keywords)', source: posSrc === 'Mixed' ? 'DataForSEO + GSC' : posSrc || '', current: ap, previous: app, change_pct: ap != null && app != null ? SEO.r2(app - ap) : null, change_abs_pct: null },
+      { key: 'position', metric: 'GSC Avg. Position (all queries)', source: 'GSC', current: ap, previous: app, change_pct: ap != null && app != null ? SEO.r2(app - ap) : null, change_abs_pct: null },
     ];
   },
 });
 
 dash.calc('overview_daily', {
   title: 'Daily site clicks, position and revenue vs comparison',
-  description: 'One row per day of the selected period with the matching comparison day and an anomaly flag. Clicks and revenue from GSC / GA4; position = mean DataForSEO rank of all tracked keywords that day, or, on days with no DataForSEO check, the impression-weighted GSC position of the Main Keyword + URL pairs.',
-  inputs: ['site_daily', 'dataforseo_rank_daily', 'gsc_query_page_daily', 'main_keyword_assignments'],
-  fn: (site_daily, dataforseo_rank_daily, gsc_query_page_daily, main_keyword_assignments) => {
+  description: 'One row per day of the selected period with the matching comparison day and an anomaly flag. Clicks, impressions and average position are site-wide GSC (all queries and pages); revenue from GA4.',
+  inputs: ['site_daily'],
+  fn: (site_daily) => {
     const P = SEO.period(dash.params());
-    const rank = new Map();
-    for (const x of dataforseo_rank_daily) { if (x.rank == null) continue; const o = rank.get(x.date) || { s: 0, n: 0 }; o.s += x.rank; o.n++; rank.set(x.date, o); }
-    const mk = new Set(main_keyword_assignments.map((m) => m.main_keyword + '\u0001' + m.landing_page)); const gsc = new Map();
-    for (const x of gsc_query_page_daily) { if (x.position == null || !(x.impressions > 0) || !mk.has(x.query + '\u0001' + x.landing_page)) continue; const o = gsc.get(x.date) || { s: 0, n: 0 }; o.s += x.position * x.impressions; o.n += x.impressions; gsc.set(x.date, o); }
-    const by = new Map(site_daily.map((x) => { const k = rank.get(x.date) || gsc.get(x.date); return [x.date, { clicks: +x.gsc_clicks, impressions: x.gsc_impressions == null || x.gsc_impressions === '' ? null : +x.gsc_impressions, position: k ? Math.round((k.s / k.n) * 100) / 100 : null, revenue: +x.ga4_organic_revenue }]; }));
+    const num = (v) => (v == null || v === '' ? null : +v);
+    const by = new Map(site_daily.map((x) => [x.date, { clicks: +x.gsc_clicks, impressions: num(x.gsc_impressions), position: num(x.gsc_avg_position) > 0 ? Math.round(+x.gsc_avg_position * 100) / 100 : null, revenue: +x.ga4_organic_revenue }]));
     return SEO.dailySeries(by, P, ['clicks', 'impressions', 'position', 'revenue']);
   },
 });

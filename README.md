@@ -83,11 +83,10 @@ The sign-in is stored only on the server (`/app/storage/google_oauth.json`, neve
 The sync fetches GSC data for the URLs in `public/data/main_keyword_assignments.csv` (paths like `/categories/...`), and for each URL its Main Keywords plus its top queries. **Replace the sample rows with your real URLs and keywords before the first sync.**
 
 ### 5. Daily sync
-- Coolify → the application → **Scheduled Tasks → + Add**:
-  - Name: `Sync GSC + GA4`
-  - Command: `node sync/run-all.js`
-  - Frequency: `0 6 * * *` (06:00 server time daily)
-  - Timeout: `1800`
+- Built in: the dashboard syncs itself every day at **06:00 Asia/Jakarta**, and once after a redeploy if the last sync is more than a day old. No Coolify Scheduled Task is needed.
+  - The Weekly Snapshot is not part of it: it updates only when you click **Refresh data** on its tab.
+  - Other times: `SYNC_DAILY_AT=06:00,18:00` (comma-separated). Other time zone: `SYNC_TIMEZONE=Europe/London`. Off: `SYNC_DAILY_AT=off`.
+  - Only one sync runs at a time; a second one (from **Run sync now**, **Refresh data** or a Coolify task) stops with "Another sync is already running".
 - The first full download can also be started from the setup page (**Run sync now**); it takes several minutes. Its log is shown there.
 - Later runs only refresh the last 7 days. To re-download everything: `node sync/run-all.js --full`. One source only: `node sync/run-all.js gsc` or `ga4`.
 

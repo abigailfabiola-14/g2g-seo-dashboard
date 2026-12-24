@@ -450,7 +450,7 @@ dash.draw('ov-chart', (host) => {
     { key: 'impressions', label: 'Impressions', fmt: 'num', tick: (v) => SEO.short(v), color: dash.colors[1], anomaly: 'anomaly_impressions' },
     { key: 'position', label: 'Avg. position', fmt: 'pos', tick: (v) => v.toFixed(1), invert: true, color: dash.colors[2], anomaly: 'anomaly_position' },
     { key: 'revenue', label: 'Revenue', fmt: 'usd', tick: (v) => '$' + SEO.short(v), color: dash.colors[3], anomaly: 'anomaly_revenue' },
-  ], S.lines.ov, { label: 'Daily GSC clicks and impressions, average position of the Main Keywords and GA4 organic revenue' });
+  ], S.lines.ov, { label: 'Daily GSC clicks, impressions and average position (all queries) and GA4 organic revenue' });
 });
 dash.draw('ov-attn', (host) => {
   const d = dash.data('attention'); if (failed(host, d)) return;

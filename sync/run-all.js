@@ -3,6 +3,7 @@
 // Usage: node sync/run-all.js            (daily: refreshes the last SYNC_REFRESH_DAYS days)
 //        node sync/run-all.js --full     (re-downloads the whole history window)
 //        node sync/run-all.js gsc        (one source only: tierlist, gsc, ga4, peec or dataforseo)
+//        node sync/run-all.js snapshot   (Weekly Snapshot: runs only when named, from the tab's Refresh data button)
 const fs = require('fs');
 const path = require('path');
 const L = require('./lib');
@@ -31,6 +32,20 @@ function buildSiteDaily() {
 
 (async () => {
   const args = process.argv.slice(2); const full = args.includes('--full');
+  // One sync at a time (the built-in daily sync, "Run sync now", "Refresh data" or a Coolify task).
+  const lockFile = path.join(L.STORAGE_DIR, 'sync.lock');
+  fs.mkdirSync(L.STORAGE_DIR, { recursive: true });
+  try { fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, started: new Date().toISOString() }), { flag: 'wx' }); }
+  catch (e) {
+    let other = null; try { other = JSON.parse(fs.readFileSync(lockFile, 'utf8')); } catch (e2) { /* unreadable */ }
+    let alive = false; try { if (other && other.pid) { process.kill(other.pid, 0); alive = true; } } catch (e3) { alive = e3.code === 'EPERM'; }
+    if (alive && other.started && Date.now() - Date.parse(other.started) < 3 * 3600 * 1000) {
+      console.error('Another sync is already running (started ' + other.started + '). Try again when it has finished.');
+      process.exit(75);
+    }
+    fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, started: new Date().toISOString() }));
+  }
+  process.on('exit', () => { try { if (JSON.parse(fs.readFileSync(lockFile, 'utf8')).pid === process.pid) fs.unlinkSync(lockFile); } catch (e) { /* gone */ } });
   const only = args.filter((x) => !x.startsWith('--'));
   const statusFile = path.join(L.OUT_DIR, '_sync.json');
   let status = { sources: {} };
@@ -74,7 +89,8 @@ function buildSiteDaily() {
     catch (e) { failed++; console.error('[dataforseo] FAILED: ' + e.message); status.sources.dataforseo = { ...(status.sources.dataforseo || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
   }
   // Weekly Snapshot: G2G (and OffGamers when set) organic clicks and revenue per market, and AI assistant traffic.
-  if (SNAP.configured() && (!only.length || only.includes('snapshot'))) {
+  // Weekly Snapshot: only when asked for by name (the tab's Refresh data button runs `run-all.js snapshot`), never in the daily sync.
+  if (SNAP.configured() && only.includes('snapshot')) {
     const t0 = Date.now();
     try { L.log('— WEEKLY SNAPSHOT —'); const r = await SNAP.run(); status.sources.snapshot = { status: r.warning ? 'partial' : 'ok', synced_at: new Date().toISOString(), ...r, seconds: Math.round((Date.now() - t0) / 1000) }; ok++; }
     catch (e) { failed++; console.error('[snapshot] FAILED (keeping the last copy): ' + e.message); status.sources.snapshot = { ...(status.sources.snapshot || {}), status: 'error', error: e.message, failed_at: new Date().toISOString() }; }
