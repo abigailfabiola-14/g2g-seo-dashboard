@@ -195,24 +195,32 @@ async function handleReports(req, res, url) {
   return json(res, 200, { ok: true, url: '/reports/' + slug, report: entry });
 }
 // "Refresh data" re-runs the Weekly Snapshot part of the sync (one run at a time).
-let refreshing = null;
+// It runs in the background: POST starts it and answers straight away, and the page asks GET for progress.
+// (Waiting for the whole sync inside one request made Coolify's proxy give up with HTTP 504.)
+let refreshJob = null;   // { started_at } while running
+let refreshLast = null;  // { ok, finished_at, snapshot, log } of the last finished run
+function snapshotStatus() { try { return JSON.parse(fs.readFileSync(path.join(SYNCED_DIR, '_sync.json'), 'utf8')).sources.snapshot; } catch (e) { return null; } }
 function handleRefresh(req, res) {
+  if (req.method === 'GET') return json(res, 200, { running: !!refreshJob, started_at: refreshJob && refreshJob.started_at, last: refreshLast });
   if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
   if (READ_ONLY) return json(res, 403, { error: 'read only' });
   if (!require('./sync/snapshot').configured()) return json(res, 400, { error: 'The Weekly Snapshot sync is not set up: add GSC_SITE_URL and GA4_PROPERTY_ID in Coolify.' });
-  if (!refreshing) {
-    refreshing = new Promise((done) => {
-      const child = require('child_process').spawn(process.execPath, [path.join(__dirname, 'sync', 'run-all.js'), 'snapshot'], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
-      let out = ''; const keep = (c) => { out = (out + c).slice(-4000); };
-      child.stdout.on('data', keep); child.stderr.on('data', keep);
-      const timer = setTimeout(() => child.kill('SIGTERM'), 180000);
-      child.on('close', (code) => { clearTimeout(timer); done({ code, out }); });
-    }).finally(() => { setTimeout(() => { refreshing = null; }, 0); });
+  if (!refreshJob) {
+    refreshJob = { started_at: new Date().toISOString() };
+    const child = require('child_process').spawn(process.execPath, [path.join(__dirname, 'sync', 'run-all.js'), 'snapshot'], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = ''; const keep = (c) => { out = (out + c).slice(-4000); };
+    child.stdout.on('data', keep); child.stderr.on('data', keep);
+    const timer = setTimeout(() => child.kill('SIGTERM'), 20 * 60 * 1000);
+    const finish = (code, err) => {
+      clearTimeout(timer); if (!refreshJob) return;
+      const ok = code === 0 && !err;
+      refreshLast = { ok, started_at: refreshJob.started_at, finished_at: new Date().toISOString(), snapshot: snapshotStatus(), log: ok ? undefined : (err ? String(err.message || err) : out.split('\n').filter(Boolean).slice(-3).join('\n')) };
+      refreshJob = null;
+    };
+    child.on('error', (e) => finish(1, e));
+    child.on('close', (code) => finish(code));
   }
-  refreshing.then(({ code, out }) => {
-    let st = null; try { st = JSON.parse(fs.readFileSync(path.join(SYNCED_DIR, '_sync.json'), 'utf8')).sources.snapshot; } catch (e) { /* no status */ }
-    json(res, code === 0 ? 200 : 500, { ok: code === 0, snapshot: st, log: code === 0 ? undefined : out.split('\n').filter(Boolean).slice(-3).join('\n') });
-  });
+  return json(res, 202, { running: true, started_at: refreshJob.started_at });
 }
 
 const server = http.createServer(async (req, res) => {

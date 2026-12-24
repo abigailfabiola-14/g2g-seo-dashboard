@@ -1505,12 +1505,34 @@ function wkReportHTML(title) {
     } catch (e) { wkMsg(e.message === 'read only' ? 'This dashboard is read-only, so reports can’t be published.' : 'The report page wasn’t published (' + e.message + ').'); }
     b.disabled = false; b.textContent = 'Create Report Page';
   }));
-  document.querySelectorAll('#wk-refresh').forEach((b) => b.addEventListener('click', async () => {
-    b.disabled = true; b.textContent = 'Refreshing…'; wkMsg('Downloading this week’s GSC and GA4 numbers again. This takes up to a minute.', true);
+  // Refresh runs in the background on the server; the page checks on it every 5 seconds and reloads when it is done.
+  const wkPoll = async (b, started) => {
+    b.disabled = true; b.textContent = 'Refreshing…';
+    const t0 = Date.now(); const say = () => { const m = Math.floor((Date.now() - t0) / 60000); wkMsg('Downloading this week’s GSC and GA4 numbers again' + (m ? ' (' + m + ' min so far)' : '') + '. This can take a few minutes; you can keep using the dashboard.', true); };
+    say();
     try {
-      const res = await fetch('api/refresh', { method: 'POST' }); const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((j.snapshot && j.snapshot.error) || j.log || j.error || 'HTTP ' + res.status);
-      location.hash = 'weekly'; location.reload();
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 5000));
+        if (Date.now() - t0 > 25 * 60 * 1000) throw new Error('still running after 25 minutes. Check back later.');
+        let st; try { const r = await fetch('api/refresh', { cache: 'no-store' }); if (!r.ok) continue; st = await r.json(); } catch (e) { continue; }
+        if (st.running) { say(); continue; }
+        const last = st.last;
+        if (!last || (started && last.started_at !== started)) continue;
+        if (!last.ok) throw new Error((last.snapshot && last.snapshot.error) || last.log || 'the sync stopped with an error');
+        location.hash = 'weekly'; location.reload(); return;
+      }
     } catch (e) { wkMsg('Refresh failed: ' + e.message); b.disabled = false; b.textContent = 'Refresh data'; }
-  }));
+  };
+  document.querySelectorAll('#wk-refresh').forEach((b) => {
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        const res = await fetch('api/refresh', { method: 'POST' }); const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || 'HTTP ' + res.status);
+        wkPoll(b, j.started_at);
+      } catch (e) { wkMsg('Refresh failed: ' + e.message); b.disabled = false; b.textContent = 'Refresh data'; }
+    });
+    // A refresh started before this page was (re)loaded keeps showing its progress.
+    fetch('api/refresh', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((st) => { if (st && st.running) wkPoll(b, st.started_at); }).catch(() => {});
+  });
 })();
