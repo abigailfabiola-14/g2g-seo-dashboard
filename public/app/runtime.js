@@ -147,7 +147,7 @@
     try { saved = JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { saved = {}; }
     delete saved.start; delete saved.end; // the period always opens on the latest 28 days of data
     params = { ...CFG.params, ...saved };
-    if (window.__dataRange) { params.end = window.__dataRange.end; params.start = addDays(window.__dataRange.end, -27); }
+    if (window.__dataRange) { params.end = window.__dataRange.end; params.start = addDays(window.__dataRange.end, -6); } // default: last 7 days up to the latest data day
     window.__syncStatus = st;
   });
   // Page scripts load only after the config is in, so their first read of the filters sees the defaults.

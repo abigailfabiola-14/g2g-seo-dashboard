@@ -71,19 +71,20 @@ dash.draw('cmp-mode', (node) => {
 
 // ---------- tables
 // 100 rows per page with « ‹ › » buttons under the table (data-pager="<name>"). A new row count (filters) goes back to page 1.
-S.page = {}; S.pageN = {}; const PAGE_ROWS = 100;
-function paginate(name, rows, redraw) {
+S.page = {}; S.pageN = {}; const PAGE_ROWS = 50;
+function paginate(name, rows, redraw, size) {
+  const PAGE_ROWS_ = size || PAGE_ROWS;
   if (S.pageN[name] !== rows.length) { S.pageN[name] = rows.length; S.page[name] = 0; }
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_ROWS)); const p = Math.min(S.page[name] || 0, pages - 1); S.page[name] = p;
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_ROWS_)); const p = Math.min(S.page[name] || 0, pages - 1); S.page[name] = p;
   document.querySelectorAll('[data-pager="' + name + '"]').forEach((host) => {
-    host.replaceChildren(); if (rows.length <= PAGE_ROWS) return;
+    host.replaceChildren(); if (rows.length <= PAGE_ROWS_) return;
     const go = (to) => { S.page[name] = to; dash.draw(redraw); const t = host.parentElement && host.parentElement.querySelector('.g-tw'); if (t) t.scrollIntoView({ block: 'nearest' }); };
     const b = (txt, to, label) => { const x = el('button', 'g-btn', txt); x.type = 'button'; x.setAttribute('aria-label', label); x.disabled = to < 0 || to >= pages || to === p; x.addEventListener('click', () => go(to)); return x; };
     host.append(b('«', 0, 'First page'), b('‹', p - 1, 'Previous page'),
-      el('span', null, 'Rows ' + d3.format(',')(p * PAGE_ROWS + 1) + '–' + d3.format(',')(Math.min(rows.length, (p + 1) * PAGE_ROWS)) + ' of ' + d3.format(',')(rows.length) + ' · Page ' + (p + 1) + ' of ' + pages),
+      el('span', null, 'Rows ' + d3.format(',')(p * PAGE_ROWS_ + 1) + '–' + d3.format(',')(Math.min(rows.length, (p + 1) * PAGE_ROWS_)) + ' of ' + d3.format(',')(rows.length) + ' · Page ' + (p + 1) + ' of ' + pages),
       b('›', p + 1, 'Next page'), b('»', pages - 1, 'Last page'));
   });
-  return rows.slice(p * PAGE_ROWS, (p + 1) * PAGE_ROWS);
+  return rows.slice(p * PAGE_ROWS_, (p + 1) * PAGE_ROWS_);
 }
 // Columns that should be only as wide as their longest value (e.g. the Δ columns).
 function fitCols(table, fields) {
@@ -93,9 +94,13 @@ function fitCols(table, fields) {
   for (const tb of table.tBodies) for (const tr of tb.rows) if (tr.cells.length === head.cells.length) idx.forEach((i) => tr.cells[i].classList.add('g-fit'));
 }
 const DELTA_COLS = ['change_pct', 'impressions_change_pct', 'clicks_change_pct', 'movement', 'referral_change_pct'];
+// Tier order: T1, T2, T3, T4, T5, then rows with no tier.
+const tierRank = (t) => { const n = parseInt(String(t || '').replace(/\D/g, ''), 10); return isNaN(n) ? 99 : n; };
+const byTier = (a, b) => tierRank(a.tier) - tierRank(b.tier);
 function sorted(name, rows) {
   const s = S.sort[name]; if (!s) return rows;
   const k = s.key, dir = s.dir === 'asc' ? 1 : -1;
+  if (k === 'tier') return rows.slice().sort((a, b) => { const x = tierRank(a.tier), y = tierRank(b.tier); return x === 99 || y === 99 ? x - y : (x - y) * dir; });
   return rows.slice().sort((a, b) => {
     const x = a[k], y = b[k];
     if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
@@ -324,7 +329,7 @@ window.addEventListener('afterprint', () => {
 });
 
 // ---------- Period bar
-const PDEF = { start: SEO.addDays(SEO.DATA_END, -27), end: SEO.DATA_END, cmp: 'prev' };
+const PDEF = { start: SEO.addDays(SEO.DATA_END, -6), end: SEO.DATA_END, cmp: 'prev' };
 // On the standalone site the data's range is known only when the page loads, so the date fields take it then.
 if (window.__dataRange) document.querySelectorAll('#p-start, #p-end').forEach((i) => { i.min = SEO.DATA_START; i.max = SEO.DATA_END; });
 function syncPeriod() {
@@ -463,6 +468,8 @@ dash.draw('ov-attn', (host) => {
     row.append(body); return row;
   }));
 });
+// Google Search updates (Search Status Dashboard) are always highlighted, in or outside the selected period.
+const isGoogle = (r) => /^google/i.test(r.category || '') || r.origin === 'google';
 dash.draw('ov-events', (tb) => {
   const d = dash.data('external_events'); if (statusMsg(tb, d, 6)) return;
   const P = SEO.period(dash.params());
@@ -470,15 +477,18 @@ dash.draw('ov-events', (tb) => {
   const hit = (r) => r.period_start <= P.e && (r.period_end || '9999') >= P.s;
   const soon = (r) => r.period_start > P.e && r.period_start <= SEO.addDays(P.e, 60);
   const byStart = (a, b) => (a.period_start < b.period_start ? 1 : a.period_start > b.period_start ? -1 : 0);
-  const rows = S.evAll ? d.data.slice().sort((a, b) => (hit(b) - hit(a)) || byStart(a, b))
-    : d.data.filter(hit).sort(byStart).concat(d.data.filter(soon).sort((a, b) => -byStart(a, b)));
+  // Google updates come first and are always highlighted; by default those from the 60 days before the period onwards are listed too.
+  const recentG = (r) => isGoogle(r) && (r.period_end || '9999') >= SEO.addDays(P.s, -60) && r.period_start <= SEO.addDays(P.e, 60);
+  const rest = S.evAll ? d.data.filter((r) => !isGoogle(r)).sort((a, b) => (hit(b) - hit(a)) || byStart(a, b))
+    : d.data.filter((r) => !isGoogle(r) && hit(r)).sort(byStart).concat(d.data.filter((r) => !isGoogle(r) && soon(r)).sort((a, b) => -byStart(a, b)));
+  const rows = d.data.filter((r) => (S.evAll ? isGoogle(r) : recentG(r))).sort(byStart).concat(rest);
   document.querySelectorAll('#ev-all').forEach((b) => { b.textContent = S.evAll ? 'Show this period and the next 60 days' : 'Show all ' + d.data.length + ' events'; });
-  fillTable(tb, rows, [{ f: 'event', render: (r, td) => { td.textContent = r.event; if (r.note && r.note !== r.event) td.title = 'Radar note: ' + r.note; } }, { f: 'category' }, { f: 'announced', render: (r, td) => { td.textContent = r.announced ? SEO.fmt(r.announced, 'date') : '—'; } },
+  fillTable(tb, paginate('ov-events', rows, 'ov-events', 20), [{ f: 'event', render: (r, td) => { if (isGoogle(r)) td.append(el('span', 'g-pill g-goog', 'Google')); td.append(document.createTextNode(r.event)); if (r.note && r.note !== r.event) td.title = 'Radar note: ' + r.note; } }, { f: 'category' }, { f: 'announced', render: (r, td) => { td.textContent = r.announced ? SEO.fmt(r.announced, 'date') : '—'; } },
     { f: 'period_start', render: (r, td) => { const range = SEO.fmt(r.period_start, 'dshort') + ' – ' + (r.period_end ? SEO.fmt(r.period_end, 'date') : 'ongoing');
       // Radar items: the exact timing from the radar ("Jan 6-19", "since Dec 9"), with the sheet week on hover.
       if (r.when) { td.textContent = r.when; td.title = 'Radar week: ' + range; } else td.textContent = range; } },
     { f: 'affected' }, linkCell('source')],
-  { rowClass: (r) => (hit(r) ? 'g-row-hl' : ''), empty: 'No external events in or right after the selected period.' });
+  { rowClass: (r) => [hit(r) ? 'g-row-hl' : '', isGoogle(r) ? 'g-row-google' : ''].join(' ').trim(), empty: 'No external events in or right after the selected period.' });
 });
 document.querySelectorAll('#ev-all').forEach((b) => b.addEventListener('click', () => { S.evAll = !S.evAll; dash.draw('ov-events'); }));
 
@@ -496,13 +506,13 @@ dash.draw('kp-chart', (host) => {
 dash.draw('tier-sel', (sel) => {
   const d = dash.data('main_keyword_assignments');
   const tiers = d.status === 'ok' ? [...new Set(d.data.map((r) => r.tier).filter(Boolean))].sort() : [];
-  sel.replaceChildren(new Option('All tiers', ''), ...tiers.map((t) => new Option(t, t)), new Option('Not in tier list', 'none'));
+  sel.replaceChildren(new Option('All tiers', ''), ...tiers.map((t) => new Option(t, t)), ...(sel.dataset.param === 'cb_tier' ? [] : [new Option('Not in tier list', 'none')]));
   sel.value = dash.params()[sel.dataset.param] || '';
 });
 dash.draw('kp-tier-sel', (sel) => {
   const d = dash.data('main_keyword_assignments');
   const tiers = d.status === 'ok' ? [...new Set(d.data.map((r) => r.tier).filter(Boolean))].sort() : [];
-  sel.replaceChildren(new Option('All tiers', ''), ...tiers.map((t) => new Option(t, t)), new Option('Not in tier list', 'none'));
+  sel.replaceChildren(new Option('All tiers', ''), ...tiers.map((t) => new Option(t, t)), ...(sel.dataset.param === 'cb_tier' ? [] : [new Option('Not in tier list', 'none')]));
   sel.value = dash.params().kp_tier || '';
 });
 function goToKeyword(kw, url) {
@@ -513,7 +523,7 @@ dash.draw('kp-table', (tb) => {
   const d = dash.data('keypages_table'); if (statusMsg(tb, d, 12)) return;
   const kd = dash.data('keypages_keywords');
   const sel = dash.params().kp_sel;
-  const rows = paginate('kp-table', sorted('kp-table', S.sort['kp-table'] ? d.data : d.data.slice().sort((a, b) => b.clicks - a.clicks || b.main_keywords - a.main_keywords)), 'kp-table');
+  const rows = paginate('kp-table', sorted('kp-table', S.sort['kp-table'] ? d.data : d.data.slice().sort((a, b) => byTier(a, b) || b.clicks - a.clicks || b.main_keywords - a.main_keywords)), 'kp-table');
   fillTable(tb, rows, [
     { f: 'tier', render: (r, td) => { if (r.tier) td.append(pill(r.tier, 'g-tier')); else td.textContent = '—'; } },
     { f: 'landing_page', cls: 'g-url', render: (r, td) => { td.append(el('span', 'g-caret', r.main_keywords ? (S.expanded.has(r.landing_page) ? '▾' : '▸') : ''), document.createTextNode(r.landing_page)); if (r.product) td.append(el('div', 'g-flat', r.product)); } },
@@ -657,7 +667,7 @@ dash.draw('rv-chart', (host) => {
 dash.draw('rv-table', (tb) => {
   const d = dash.data('revenue_table'); if (statusMsg(tb, d, 6)) return;
   const sel = dash.params().rv_sel;
-  fillTable(tb, sorted('rv-table', d.data), [{ f: 'landing_page', cls: 'g-url', render: (r, td) => { td.textContent = r.landing_page || '—'; td.title = r.landing_page || ''; } }, { f: 'revenue', fmt: 'usd', n: 1 }, { f: 'prev_revenue', fmt: 'usd', n: 1 }, chgCell('change_pct', 'up'), { f: 'variants', fmt: 'num', n: 1 },
+  fillTable(tb, paginate('rv-table', sorted('rv-table', d.data), 'rv-table'), [{ f: 'landing_page', cls: 'g-url', render: (r, td) => { td.textContent = r.landing_page || '—'; td.title = r.landing_page || ''; } }, { f: 'revenue', fmt: 'usd', n: 1 }, { f: 'prev_revenue', fmt: 'usd', n: 1 }, chgCell('change_pct', 'up'), { f: 'variants', fmt: 'num', n: 1 },
     { f: 'trend', render: (r, td) => td.append(pill(r.trend, r.trend === 'Improving' ? 'g-good' : r.trend === 'Declining' ? 'g-bad' : r.trend === 'Investigate' ? 'g-warnc' : 'g-flat')) }], {
     rowClass: (r) => 'g-click' + (r.landing_page === sel ? ' g-sel' : ''),
     onRow: (tr, r) => tr.addEventListener('click', () => dash.setParams({ rv_sel: sel === r.landing_page ? '' : r.landing_page })),
@@ -668,7 +678,8 @@ dash.draw('rv-table', (tb) => {
 // ================= 5. Combined
 dash.draw('cb-table', (tb) => {
   const d = dash.data('combined_table'); if (statusMsg(tb, d, 10)) return;
-  fillTable(tb, sorted('cb-table', d.data), [{ f: 'tier', render: (r, td) => { if (r.tier) td.append(pill(r.tier, 'g-tier')); else td.textContent = '–'; } }, urlCell('landing_page'), { f: 'clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'), { f: 'avg_position', fmt: 'pos', n: 1 },
+  const rows = paginate('cb-table', sorted('cb-table', S.sort['cb-table'] ? d.data : d.data.slice().sort((a, b) => byTier(a, b) || b.clicks - a.clicks)), 'cb-table');
+  fillTable(tb, rows, [{ f: 'tier', render: (r, td) => { if (r.tier) td.append(pill(r.tier, 'g-tier')); else td.textContent = '–'; } }, urlCell('landing_page'), { f: 'clicks', fmt: 'num', n: 1 }, chgCell('clicks_change_pct', 'up'), { f: 'avg_position', fmt: 'pos', n: 1 },
     { f: 'revenue', fmt: 'usd', n: 1 }, chgCell('revenue_change_pct', 'up'), { f: 'ai_visibility', fmt: 'p1', n: 1 },
     { f: 'technical_alerts', n: 1, render: (r, td) => { td.textContent = SEO.fmt(r.technical_alerts, 'num'); if (r.technical_alerts >= 2) td.className = 'n g-bad'; } },
     { f: 'signal', render: (r, td) => td.append(pill(r.signal, toneOf[r.signal_level])) }]);
@@ -685,7 +696,7 @@ dash.draw('gsc-health', (tb) => {
 // ================= 6. AI visibility
 dash.draw('ai-table', (tb) => {
   const d = dash.data('ai_table'); if (statusMsg(tb, d, 8)) return;
-  fillTable(tb, sorted('ai-table', d.data), [{ f: 'prompt' }, urlCell('landing_page'), { f: 'gsc_position', fmt: 'pos', n: 1 }, { f: 'ai_visibility', fmt: 'p1', n: 1 }, chgCell('visibility_change', 'up', 'pct'), { f: 'citations', fmt: 'num', n: 1 }, { f: 'top_competitor' },
+  fillTable(tb, paginate('ai-table', sorted('ai-table', d.data), 'ai-table'), [{ f: 'prompt' }, urlCell('landing_page'), { f: 'gsc_position', fmt: 'pos', n: 1 }, { f: 'ai_visibility', fmt: 'p1', n: 1 }, chgCell('visibility_change', 'up', 'pct'), { f: 'citations', fmt: 'num', n: 1 }, { f: 'top_competitor' },
     { f: 'signal', render: (r, td) => td.append(pill(r.signal, toneOf[r.signal_level])) }]);
 });
 dash.draw('ai-legend', (host) => {
@@ -767,7 +778,7 @@ dash.draw('ai-cit', (tb) => {
   const th = tb.closest('table') && tb.closest('table').querySelector('th[data-field="platform"]');
   const plats = [...new Set(d.data.map((r) => r.platform))].sort();
   if (th) checklist(th, 'Platform', plats, S.citOff, () => dash.draw('ai-cit'));
-  fillTable(tb, d.data.filter((r) => !S.citOff.has(r.platform)), [{ f: 'platform' }, urlCell('citation_url'), { f: 'frequency', fmt: 'num', n: 1 }, chgCell('change', 'up', 'signed')], { empty: 'No citations for the ticked platforms.' });
+  fillTable(tb, paginate('ai-cit', d.data.filter((r) => !S.citOff.has(r.platform)), 'ai-cit', 20), [{ f: 'platform' }, urlCell('citation_url'), { f: 'frequency', fmt: 'num', n: 1 }, chgCell('change', 'up', 'signed')], { empty: 'No citations for the ticked platforms.' });
 });
 dash.draw('ai-gap', (tb) => {
   const d = dash.data('ai_src_prompts'); if (statusMsg(tb, d, 4)) return;
@@ -778,7 +789,7 @@ dash.draw('ai-gap', (tb) => {
   const cols = [{ f: 'prompt' }, { f: 'cited_competitor', render: (r, td) => { td.textContent = r.cited_competitor || r.top_competitor || '—'; } }];
   if (showPlat) cols.push({ f: 'competitor_platform', render: (r, td) => { td.textContent = r.competitor_platform || '—'; } });
   cols.push({ f: 'ai_visibility_pct', n: 1, render: (r, td) => { td.textContent = SEO.fmt(+r.ai_visibility_pct, 'p1'); } });
-  fillTable(tb, rows, cols, { empty: 'G2G is cited wherever a competitor is.' });
+  fillTable(tb, paginate('ai-gap', rows, 'ai-gap', 20), cols, { empty: 'G2G is cited wherever a competitor is.' });
 });
 // ================= 7. Off-page
 let blStatus = '';
@@ -1242,7 +1253,7 @@ dash.draw('ai-bp', (tb) => {
   const topics = [...new Set(d.data.map((r) => r.prompt_type || ''))].sort();
   if (th) checklist(th, 'Topic', topics, S.bpOff, () => dash.draw('ai-bp'));
   const rows = (S.bpView === 'gaps' ? d.data.filter((r) => r.opportunity_rank < 5) : d.data).filter((r) => !S.bpOff.has(r.prompt_type || ''));
-  fillTable(tb, sorted('ai-bp', rows), [{ f: 'prompt' }, { f: 'prompt_type' }, { f: 'top_platform' },
+  fillTable(tb, paginate('ai-bp', sorted('ai-bp', rows), 'ai-bp'), [{ f: 'prompt' }, { f: 'prompt_type' }, { f: 'top_platform' },
     { f: 'g2g_mentioned', render: (r, td) => td.append(pill(r.g2g_mentioned === 'yes' ? 'Yes' : 'No', r.g2g_mentioned === 'yes' ? 'g-good' : 'g-bad')) },
     { f: 'g2g_position', fmt: 'pos', n: 1 }, { f: 'visibility_pct', fmt: 'p1', n: 1 }, chgCell('visibility_change', 'up', 'pct'),
     { f: 'g2g_cited', render: (r, td) => td.append(pill(r.g2g_cited === 'yes' ? 'Yes' : 'No', r.g2g_cited === 'yes' ? 'g-good' : 'g-flat')) },

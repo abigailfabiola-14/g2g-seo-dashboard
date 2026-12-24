@@ -178,7 +178,7 @@ Columns are matched by header name: Title, Keyword, Site, Provider Email, Sub Da
 | Acquired | Post Date |
 | Placement URL | Link |
 | Notes | only free text typed in the Post Date or Link cell |
-| Link type | Link Type column if the sheet has one (e.g. Event, Rank Recovery); like Keyword, a value on a campaign's first row carries down, a row's own value wins |
+| Link type | **Purpose** column (M), e.g. Organic Recovery; a "Link Type" column also works. Like Keyword, a value on a campaign's first row carries down, a row's own value wins |
 
 Edit on the dashboard saves on top of the sheet row and survives later syncs; "Reset to Paid placement sheet" removes the edit. The sheet itself is never changed. Until SEMrush is synced, its sample rows are hidden once the sheet is in.
 

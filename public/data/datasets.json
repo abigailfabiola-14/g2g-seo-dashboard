@@ -1,7 +1,7 @@
 {
   "_note": "Each dataset id the page reads, mapped to a file in this folder or to saved rows (kind: store). Replace a file with real data in the same columns to switch it from sample data.",
   "params": {
-    "start": "2026-11-18",
+    "start": "2026-12-09",
     "end": "2026-12-15",
     "cmp": "prev",
     "kp_q": "",

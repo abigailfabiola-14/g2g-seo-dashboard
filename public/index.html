@@ -276,6 +276,9 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
 .g-matrix tr.g-me td:first-child{font-weight:600;box-shadow:inset 3px 0 0 var(--color-accent)}
 .g-t td .g-in,.g-t td .dash-select{font-size:var(--cds-font-size-caption);padding:3px 6px;width:100%;min-width:90px;box-sizing:border-box}
 .g-row-hl td{background:color-mix(in srgb,var(--color-warn) 9%,transparent)}
+.g-row-google td{background:color-mix(in srgb,var(--g2g-red) 12%,transparent)}
+.g-row-google td:first-child{box-shadow:inset 3px 0 0 var(--g2g-red);font-weight:600}
+.g-pill.g-goog{margin-right:8px;border-color:var(--g2g-red);color:var(--g2g-text);font-weight:600;font-size:11px;padding:0 6px}
 @media print{:root{--g2g-bg:#FFFFFF;--g2g-card:#FFFFFF;--g2g-input:#FFFFFF;--g2g-border:#CFCFCF;--g2g-text:#1C1C1C;--g2g-text-2:#4A4A4A;--g2g-text-3:#6B6B6B;--g2g-green:#2E7D4F;--g2g-amber:#9A6A00;--g2g-neg:#C62828;--cds-chart-grid:#E3E3E3;--cds-surface-popover:#FFFFFF;color-scheme:light}}
 @media print{.g-tabs,.g-bar .g-btn,.g-filters,#wk-pdf,.wk-controls{display:none!important}.g-sec{break-before:page}.g-wrap.g-print-weekly>*:not(header):not(#weekly){display:none!important}.g-wrap.g-print-weekly #weekly{break-before:auto}.g-card{break-inside:avoid}}
 </style>
@@ -309,7 +312,7 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
     <button class="g-tab" role="tab" data-tab="offpage" aria-selected="false">6 · Off-page SEO</button>
     <button class="g-tab" role="tab" data-tab="technical" aria-selected="false">7 · Technical SEO</button>
     <button class="g-tab" role="tab" data-tab="combined" aria-selected="false">8 · Combined Performance</button>
-    <button class="g-tab" role="tab" data-tab="actions" aria-selected="false">9 · Analysis &amp; Actions</button>
+    <button class="g-tab" role="tab" data-tab="actions" aria-selected="false">9 · Analysis</button>
     <button class="g-tab" role="tab" data-tab="weekly" aria-selected="false">10 · Weekly Snapshot</button>
   </nav>
 
@@ -361,11 +364,12 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
       </div>
       <div class="g-card" id="ov-events" data-embeddable>
         <h3 class="g-h3">External Factors &amp; Search Industry Insights</h3>
-        <p class="g-purpose">Google ranking updates (Search Status Dashboard) and game news from the SEO News &amp; Keyword Radar sheet. Contextual signals only, not confirmed explanations. Highlighted rows overlap the selected period; then events starting in the next 60 days. <button type="button" class="g-link" id="ev-all">Show all events</button></p>
+        <p class="g-purpose">Google ranking updates (Search Status Dashboard) and game news from the SEO News &amp; Keyword Radar sheet. Contextual signals only, not confirmed explanations. Google updates (red) are always listed first: those from 60 days before the period onwards. Game news overlapping the selected period is highlighted, followed by news starting in the next 60 days. <button type="button" class="g-link" id="ev-all">Show all events</button></p>
         <div class="g-tw"><table class="g-t" data-source="external_events" data-row-key="event">
           <thead><tr><th data-field="event">Event</th><th data-field="category">Category</th><th data-field="announced">Announced</th><th data-field="period_start">Relevant period</th><th data-field="affected">Affected topic / market</th><th data-field="source">Source</th></tr></thead>
           <tbody data-draw="ov-events"></tbody>
         </table></div>
+      <div class="g-pager" data-pager="ov-events"></div>
       </div>
     </div>
   </section>
@@ -493,6 +497,7 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
         <thead><tr><th data-field="landing_page" data-sort="landing_page">Parent Landing Page</th><th class="n" data-field="revenue" data-sort="revenue">Organic Rev</th><th class="n" data-field="prev_revenue" data-sort="prev_revenue"><span data-draw="cmp-th" data-kind="value" data-base="Rev">Rev · Prev.</span></th><th class="n" data-field="change_pct" data-sort="change_pct"><span data-draw="cmp-th" data-kind="delta">Δ</span></th><th class="n" data-field="variants" data-sort="variants">URL variants</th><th data-field="trend" data-sort="trend">Trend</th></tr></thead>
         <tbody data-draw="rv-table"></tbody>
       </table></div>
+      <div class="g-pager" data-pager="rv-table"></div>
     </div>
   </section>
 
@@ -583,6 +588,7 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
           <thead><tr><th data-field="platform">Platform</th><th data-field="citation_url">Citation URL</th><th class="n" data-field="frequency">Frequency</th><th class="n" data-field="change">Δ</th></tr></thead>
           <tbody data-draw="ai-cit"></tbody>
         </table></div>
+      <div class="g-pager" data-pager="ai-cit"></div>
       </div>
       <div class="g-card" id="ai-gap-card" data-embeddable>
         <h3 class="g-h3">Prompts where competitors are cited but G2G is not</h3>
@@ -590,6 +596,7 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
           <thead><tr><th data-field="prompt">Prompt</th><th data-field="cited_competitor">Competitor cited</th><th data-field="competitor_platform" id="ai-gap-plat">Platform where cited</th><th class="n" data-field="ai_visibility_pct">G2G visibility</th></tr></thead>
           <tbody data-draw="ai-gap"></tbody>
         </table></div>
+      <div class="g-pager" data-pager="ai-gap"></div>
       </div>
     </div>
     <div class="g-card" id="ai-brand-prompts" data-embeddable>
@@ -604,6 +611,7 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
         <thead><tr><th data-field="prompt" data-sort="prompt">Prompt</th><th data-field="prompt_type" data-sort="prompt_type">Topic</th><th data-field="top_platform" data-sort="top_platform">Platform</th><th data-field="g2g_mentioned" data-sort="g2g_mentioned">G2G mentioned</th><th class="n" data-field="g2g_position" data-sort="g2g_position">G2G position</th><th class="n" data-field="visibility_pct" data-sort="visibility_pct">Visibility</th><th class="n" data-field="visibility_change" data-sort="visibility_change">Δ</th><th data-field="g2g_cited" data-sort="g2g_cited">G2G cited</th><th data-field="top_brand" data-sort="top_brand">Top brand</th><th data-field="opportunity" data-sort="opportunity_rank">Content opportunity</th></tr></thead>
         <tbody data-draw="ai-bp"></tbody>
       </table></div>
+      <div class="g-pager" data-pager="ai-bp"></div>
     </div>
     <div class="g-card" id="ai-rank-vs" data-embeddable>
       <h3 class="g-h3">SEO Ranking vs AI Visibility</h3>
@@ -612,6 +620,7 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
         <thead><tr><th data-field="prompt" data-sort="prompt">Keyword / Prompt</th><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="gsc_position" data-sort="gsc_position">GSC Avg Position</th><th class="n" data-field="ai_visibility" data-sort="ai_visibility">AI Visibility</th><th class="n" data-field="visibility_change" data-sort="visibility_change">Δ</th><th class="n" data-field="citations" data-sort="citations">Citations</th><th data-field="top_competitor" data-sort="top_competitor">Top competitor cited</th><th data-field="signal" data-sort="signal">Signal</th></tr></thead>
         <tbody data-draw="ai-table"></tbody>
       </table></div>
+      <div class="g-pager" data-pager="ai-table"></div>
     </div>
   </section>
 
@@ -735,6 +744,7 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
         <thead><tr><th data-field="tier" data-sort="tier">Tier</th><th data-field="landing_page" data-sort="landing_page">Landing Page</th><th class="n" data-field="clicks" data-sort="clicks">GSC Clicks</th><th class="n" data-field="clicks_change_pct" data-sort="clicks_change_pct">Clicks Δ</th><th class="n" data-field="avg_position" data-sort="avg_position">Avg Position</th><th class="n" data-field="revenue" data-sort="revenue">Organic Revenue</th><th class="n" data-field="revenue_change_pct" data-sort="revenue_change_pct">Revenue Δ</th><th class="n" data-field="ai_visibility" data-sort="ai_visibility">AI Visibility</th><th class="n" data-field="technical_alerts" data-sort="technical_alerts">Technical Alerts</th><th data-field="signal" data-sort="signal">Signal</th></tr></thead>
         <tbody data-draw="cb-table"></tbody>
       </table></div>
+      <div class="g-pager" data-pager="cb-table"></div>
     </div>
     <div class="g-grid-2">
       <div class="g-card" id="cb-analysis" data-embeddable>
@@ -755,9 +765,9 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
     </div>
   </section>
 
-  <!-- 9 ANALYSIS & ACTIONS -->
+  <!-- 9 ANALYSIS -->
   <section class="g-sec" id="actions" role="tabpanel" hidden>
-    <div><h2 class="g-h2">SEO Analysis &amp; Action Tracker</h2><p class="g-purpose">Findings keep the observed change separate from its potential cause. Every action links back to a finding and its URL.</p></div>
+    <div><h2 class="g-h2">SEO Analysis</h2><p class="g-purpose">Findings keep the observed change separate from its potential cause.</p></div>
     <div class="g-card" id="ac-findings" data-embeddable>
       <h3 class="g-h3">Performance findings</h3>
       <div class="g-tw"><table class="g-t" data-source="findings_all" data-row-key="finding_id" data-table="ac-findings">
@@ -777,31 +787,6 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
         <label class="g-field g-wide">Investigation notes<input class="g-in" name="investigation_notes"></label>
         <div><button type="submit" class="g-btn g-on">Save finding</button></div>
         <p class="g-msg g-wide" id="finding-msg" hidden>That wasn’t saved. Only editors of this dashboard can add findings.</p>
-      </form>
-    </details>
-    <div class="g-card" id="ac-actions" data-embeddable>
-      <div class="g-card-head"><h3 class="g-h3">SEO Action Tracker</h3>
-        <label class="g-field">Status<select class="dash-select" id="ac-status-filter"><option value="">All</option><option>Not Started</option><option>In Progress</option><option>Completed</option><option>On Hold</option><option>Raised Issue</option><option>Blocked</option><option>Monitoring</option><option>Not Doing</option></select></label></div>
-      <div class="g-tw"><table class="g-t" data-source="actions_all" data-row-key="action_id" data-table="ac-actions">
-        <thead><tr><th data-field="finding_issue" data-sort="finding_issue">Identified issue / action</th><th data-field="category" data-sort="category">Category</th><th data-field="landing_page" data-sort="landing_page">URL</th><th data-field="owner" data-sort="owner">Owner</th><th data-field="implementation_date" data-sort="implementation_date">Implementation</th><th data-field="follow_up_date" data-sort="follow_up_date">Follow-up</th><th data-field="status" data-sort="status">Status</th><th data-field="outcome">Outcome</th><th><span class="g-sr">Edit</span></th></tr></thead>
-        <tbody data-draw="ac-actions"></tbody>
-      </table></div>
-      <p class="g-msg" id="action-upd-msg" hidden>That change wasn’t saved. Only editors of this dashboard can update actions.</p>
-    </div>
-    <details class="g-card" id="ac-add-action">
-      <summary class="g-h3" style="cursor:pointer">Add an action</summary>
-      <form class="g-form" id="form-action">
-        <label class="g-field">Linked finding<select class="dash-select" name="finding_id" data-draw="finding-sel" data-source="findings_all" required></select></label>
-        <label class="g-field">Category<select class="dash-select" name="category"><option>On-page</option><option>Off-page</option><option>Technical</option><option>AI Visibility</option></select></label>
-        <label class="g-field">URL<input class="g-in" name="landing_page" placeholder="/categories/…"></label>
-        <label class="g-field">Owner<input class="g-in" name="owner"></label>
-        <label class="g-field">Implementation date<input class="g-in" type="date" name="implementation_date"></label>
-        <label class="g-field">Follow-up date<input class="g-in" type="date" name="follow_up_date"></label>
-        <label class="g-field">Status<select class="dash-select" name="status"><option>Not Started</option><option>In Progress</option><option>Completed</option><option>On Hold</option><option>Raised Issue</option><option>Blocked</option><option>Monitoring</option><option>Not Doing</option></select></label>
-        <label class="g-field g-wide">Recommended action<input class="g-in" name="action" required></label>
-        <label class="g-field g-wide">Outcome (performance after implementation)<input class="g-in" name="outcome"></label>
-        <div><button type="submit" class="g-btn g-on">Save action</button></div>
-        <p class="g-msg g-wide" id="action-msg" hidden>That wasn’t saved. Only editors of this dashboard can add actions.</p>
       </form>
     </details>
   </section>
@@ -862,7 +847,7 @@ tr.g-kwrow-head td{color:var(--color-fg-muted);font-size:11px;text-transform:upp
 
 </div>
 <script src="vendor/d3.min.js"></script>
-<script src="app/runtime.js?v=20261224l"></script>
-<script src="app/start.js?v=20261224l"></script>
+<script src="app/runtime.js?v=20261224m"></script>
+<script src="app/start.js?v=20261224m"></script>
 </body>
 </html>

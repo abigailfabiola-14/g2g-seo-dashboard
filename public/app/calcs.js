@@ -431,7 +431,8 @@ dash.calc('combined_table', {
     for (const [u, a] of pg) {
       if (!SEO.filt(u, p, 'cb')) continue;
       const tier = tierOf.get(u) || null;
-      if (p.cb_tier && (p.cb_tier === 'none' ? tier : tier !== p.cb_tier)) continue;
+      if (!tier) continue; // only URLs with a tier in the Final Tier List
+      if (p.cb_tier && p.cb_tier !== 'none' && tier !== p.cb_tier) continue;
       const r = rev.get(u) || { c: 0, p: 0 }; const ps = pos.get(u) || {};
       const cur = ps.w ? SEO.r1(ps.s / ps.w) : null, prv = ps.pw ? SEO.r1(ps.ps / ps.pw) : null;
       const b = bl.get(u); const aiv = ai.get(u);

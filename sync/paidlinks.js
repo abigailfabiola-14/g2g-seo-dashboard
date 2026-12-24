@@ -2,7 +2,7 @@
 // Paid placement sheet → paid_backlinks.csv (Off-page SEO › Backlink monitoring)
 // Reads the team's "Paid Backlink – Complete Sheet" with the signed-in Google account (Sheets read-only).
 // Expected headers (any order, matched by name): Title, Keyword, Site, Provider Email, Traffic, Price, Writer,
-// Dom Region, Sub Date, Post Date, Link, Product Page, Link Type (optional: e.g. Event, Rank Recovery). Month rows ("March 2026") and subtotal rows are skipped;
+// Dom Region, Sub Date, Post Date, Link, Product Page, Purpose (column M, shown as Link Type: e.g. Organic Recovery; "Link Type" also works). Month rows ("March 2026") and subtotal rows are skipped;
 // Keyword and Product Page carry down to the rows below them until the next one is filled.
 const crypto = require('crypto');
 const L = require('./lib');
@@ -43,7 +43,7 @@ function parse(values) {
   if (hr < 0) throw new Error('Paid placement sheet: no header row with "Title" and "Site".');
   const H = values[hr].map(norm);
   const col = (...names) => { for (const n of names) { const i = H.indexOf(n); if (i >= 0) return i; } return -1; };
-  const C = { title: col('title'), keyword: col('keyword'), site: col('site'), provider: col('provider email', 'provider'), sub: col('sub date'), post: col('post date'), link: col('link'), product: col('product page', 'target url'), type: col('link type', 'type') };
+  const C = { title: col('title'), keyword: col('keyword'), site: col('site'), provider: col('provider email', 'provider'), sub: col('sub date'), post: col('post date'), link: col('link'), product: col('product page', 'target url'), type: col('purpose', 'link type', 'type') };
   const get = (r, k) => (C[k] >= 0 ? String(r[C[k]] == null ? '' : r[C[k]]).trim() : '');
   const out = []; const seen = new Map(); let keyword = '', product = '', type = '';
   for (let i = hr + 1; i < values.length; i++) {
